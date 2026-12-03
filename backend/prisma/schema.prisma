@@ -163,3 +163,16 @@ model LaunchEvent {
   @@index([type, at])
 }
 
+// Delivered alerts, for dedupe (one alert per token, wall band and kind per cool-down).
+model AlertLog {
+  id        String   @id @default(cuid())
+  mint      String
+  kind      String   // wall_approach | wall_break | report
+  key       String   // dedupe key, e.g. wall band lo-hi rounded
+  channel   String   // telegram
+  messageId String?
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  @@index([mint, kind, key, createdAt])
+}
