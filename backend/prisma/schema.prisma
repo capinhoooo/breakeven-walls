@@ -63,3 +63,31 @@ model Token {
   @@index([curated])
 }
 
+model Pool {
+  address   String    @id
+  mint      String
+  dex       String?
+  name      String?
+  createdAt DateTime?
+  reserveUsd Float?
+  token     Token     @relation(fields: [mint], references: [mint], onDelete: Cascade)
+
+  @@index([mint])
+}
+
+// One row per (tx, wallet) after netting multi-hop routes. qty > 0 is a buy, qty < 0 a sell.
+model Trade {
+  mint      String
+  txHash    String
+  wallet    String
+  qty       Float
+  priceUsd  Float
+  ts        DateTime
+  block     Int?
+  anomalous Boolean  @default(false)
+
+  @@id([mint, txHash, wallet])
+  @@index([mint, ts])
+  @@index([mint, wallet])
+}
+
