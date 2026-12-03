@@ -122,3 +122,24 @@ model Snapshot {
   @@index([mint, createdAt])
 }
 
+model ApiCache {
+  key       String   @id
+  path      String
+  body      Json
+  sha256    String
+  fetchedAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  week      String   @unique // ISO week, e.g. 2026-W50
+  payload   Json
+  sha256    String
+  attestation String?
+  attestTx  String?
+  createdAt DateTime @default(now())
+}
+
