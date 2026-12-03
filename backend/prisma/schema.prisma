@@ -91,3 +91,34 @@ model Trade {
   @@index([mint, wallet])
 }
 
+// Token accounts owners from the RPC holder scan, aggregated by owner.
+model Holder {
+  mint      String
+  owner     String
+  amountRaw String
+  // holder | pool | curve | burn | cex | dev | program
+  class     String   @default("holder")
+  program   String?
+  updatedAt DateTime @updatedAt
+
+  @@id([mint, owner])
+  @@index([mint, class])
+}
+
+model Snapshot {
+  id          String   @id @default(cuid())
+  mint        String
+  day         DateTime
+  method      String   // "avg-v1" | "sampled-v1"
+  coverage    Float
+  payload     Json
+  sha256      String
+  attestation String?
+  attestTx    String?
+  createdAt   DateTime @default(now())
+  token       Token    @relation(fields: [mint], references: [mint], onDelete: Cascade)
+
+  @@unique([mint, day, method])
+  @@index([mint, createdAt])
+}
+
