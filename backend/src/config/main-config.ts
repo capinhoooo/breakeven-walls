@@ -63,3 +63,28 @@ export const USER_DAILY_CALLS: number = num(process.env.USER_DAILY_CALLS, 6_000)
 export const RECONSTRUCT_MAX_CREDITS: number = num(process.env.RECONSTRUCT_MAX_CREDITS, 3_000);
 export const MAX_TRADES_PER_TOKEN: number = num(process.env.MAX_TRADES_PER_TOKEN, 500_000);
 
+// Solana mainnet reads (token accounts, mint info). Data always comes from mainnet.
+export const SOLANA_RPC_URL: string = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+// Attestations are written to this cluster (devnet for the hackathon demo).
+export const SAS_CLUSTER: 'devnet' | 'mainnet' = process.env.SAS_CLUSTER === 'mainnet' ? 'mainnet' : 'devnet';
+export const SAS_RPC_URL: string =
+  process.env.SAS_RPC_URL || (SAS_CLUSTER === 'mainnet' ? 'https://api.mainnet-beta.solana.com' : 'https://api.devnet.solana.com');
+export const SAS_RPC_WS_URL: string = process.env.SAS_RPC_WS_URL || SAS_RPC_URL.replace(/^http/, 'ws');
+// Optional: JSON array of 64 bytes. Attestation publishing is disabled when absent.
+// SAS credentials this project has published (comma-separated). Attestations under any of them verify as ours,
+// so rotating the attester key doesn't orphan earlier proofs. The first is the original devnet credential.
+export const SAS_KNOWN_CREDENTIALS: string[] = (process.env.SAS_KNOWN_CREDENTIALS || '6KPWMt2rsXYJ4NEsZkKRc1fySrRM42Zmeg3jXqUq2K4R')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+export const ATTESTER_SECRET_KEY: string | null = process.env.ATTESTER_SECRET_KEY || null;
+
+// Workers
+export const WORKERS_ENABLED: boolean = process.env.WORKERS_ENABLED !== 'false';
+// OnchainNewToken stream; each message costs 0.1 credit.
+export const LAUNCH_FEED_ENABLED: boolean = process.env.LAUNCH_FEED_ENABLED !== 'false';
+// Live break-even tape (G2 OnchainTrade, 0.1 credit per trade). Opt-in: comma-separated mints, at most 5.
+export const LIVE_TAPE_MINTS: string[] = (process.env.LIVE_TAPE_MINTS ?? '').split(',').map((m) => m.trim()).filter(Boolean).slice(0, 5);
+// Stream messages per UTC day before the tape pauses (20,000 = 2,000 credits).
+export const LIVE_TAPE_MAX_MSGS_PER_DAY: number = num(process.env.LIVE_TAPE_MAX_MSGS_PER_DAY, 20_000);
+
