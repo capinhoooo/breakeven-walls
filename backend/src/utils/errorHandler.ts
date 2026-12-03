@@ -107,3 +107,26 @@ export const handleError = async (
   }
 };
 
+/**
+ * Handle validation errors (missing/invalid fields)
+ */
+export const handleValidationError = (reply: FastifyReply, missingFields: string[]): Promise<FastifyReply> => {
+  return handleError(reply, 400, `Missing required fields: ${missingFields.join(', ')}`, 'VALIDATION_ERROR', null, {
+    missingFields,
+  });
+};
+
+/**
+ * Handle resource not found errors
+ */
+export const handleNotFoundError = (reply: FastifyReply, resource: string): Promise<FastifyReply> => {
+  return handleError(reply, 404, `${resource} not found`, 'NOT_FOUND', null, { resource });
+};
+
+/**
+ * Handle unauthorized errors (401)
+ */
+export const handleUnauthorizedError = (reply: FastifyReply, reason: string = 'Unauthorized'): Promise<FastifyReply> => {
+  return handleError(reply, 401, reason, 'UNAUTHORIZED');
+};
+
