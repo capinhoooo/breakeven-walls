@@ -34,3 +34,32 @@ model ErrorLog {
   @@index([createdAt])
 }
 
+model Token {
+  mint          String    @id
+  symbol        String?
+  name          String?
+  decimals      Int?
+  imageUrl      String?
+  developer     String?
+  launchpad     String?   // first pool dex id, used for launchpad cohorts
+  firstPoolAt   DateTime?
+  curated       Boolean   @default(false)
+  // queued | running | done | failed | capped | skipped
+  backfillState String    @default("idle")
+  backfillError String?
+  backfilledTo  DateTime?
+  tradeCount    Int       @default(0)
+  // Holder set from RPC (getProgramAccounts) and its reconciliation
+  supplyRaw     String?
+  holderCount   Int?
+  floatRaw      String?
+  holdersAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  pools         Pool[]
+  snapshots     Snapshot[]
+
+  @@index([backfillState])
+  @@index([curated])
+}
+
