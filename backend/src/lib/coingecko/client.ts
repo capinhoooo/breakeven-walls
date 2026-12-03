@@ -16,3 +16,23 @@ export interface CgResponse<T> {
   path: string;
 }
 
+export class CoinGeckoError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public path: string
+  ) {
+    super(message);
+  }
+}
+
+const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
+
+const buildQuery = (params: Params): string => {
+  const entries = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => [k, String(v)] as [string, string])
+    .sort(([a], [b]) => a.localeCompare(b));
+  return new URLSearchParams(entries).toString();
+};
+
