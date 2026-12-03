@@ -1,0 +1,26 @@
+memory/
+**/.claude/agent-memory/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+node_modules/
+.output/
+.DS_Store
+
+# Research and planning notes (kept local, not part of the product)
+/0[0-9]_*.md
+/1[0-9]_*.md
+/raw/
+/breakeven-walls/
+/demo-script.md
+/x-post-draft.md
+.playwright-mcp/
+
+# Local tooling and notes, not part of the product
+.claude/
+CLAUDE.md
+FRONTEND_STRUCTURE_GUIDE.md
+.mcp.json
+/docs/DEMO.md
