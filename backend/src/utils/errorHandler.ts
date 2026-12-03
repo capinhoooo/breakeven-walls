@@ -21,3 +21,89 @@ interface ErrorResponse {
   timestamp?: string;
 }
 
+/**
+ * Main error handler - logs to database and returns standardized error response
+ */
+export const handleError = async (
+  reply: FastifyReply,
+  statusCode: number,
+  message: string,
+  errorCode: string,
+  originalError: Error | null = null,
+  context: ErrorContext | null = null
+): Promise<FastifyReply> => {
+  try {
+    const request = reply.request;
+    const userId = (request as { user?: { id: string } }).user?.id || null;
+
+    // Extract request information
+    const requestInfo = {
+      method: request.method,
+      path: request.url,
+      userAgent: request.headers['user-agent']?.slice(0, 256) || null,
+      ip: request.ip || null,
+    };
+
+    // Prepare error log data
+    const errorLogData = {
+      errorCode,
+      message,
+      statusCode,
+      stack: originalError?.stack || null,
+      context: context ? JSON.stringify(context) : null,
+      userId,
+      ...requestInfo,
+    };
+
+    // Only server faults are persisted: client errors are cheap to spam and would become DB writes.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (statusCode >= 500) ((prismaQuery as any).errorLog as { create: (args: { data: typeof errorLogData }) => Promise<unknown> })
+      .create({
+        data: errorLogData,
+      })
+      .catch((dbError: unknown) => {
+        console.error('Failed to log error to database:', dbError);
+      });
+
+    // Log to console for development
+    console.error(`[${errorCode}] ${message}`, {
+      statusCode,
+      userId,
+      path: requestInfo.path,
+      method: requestInfo.method,
+      originalError: originalError?.message,
+      stack: originalError?.stack,
+    });
+
+    // Send standardized error response
+    const response: ErrorResponse = {
+      success: false,
+      error: {
+        code: errorCode,
+        message,
+        ...(EXPOSE_DETAILS &&
+          originalError && {
+            details: originalError.message,
+            stack: originalError.stack,
+          }),
+      },
+      data: null,
+      timestamp: new Date().toISOString(),
+    };
+
+    return reply.code(statusCode).send(response);
+  } catch (handlerError) {
+    console.error('Error in error handler:', handlerError);
+
+    // Fallback response if error handler fails
+    return reply.code(statusCode).send({
+      success: false,
+      error: {
+        code: errorCode,
+        message,
+      },
+      data: null,
+    });
+  }
+};
+
