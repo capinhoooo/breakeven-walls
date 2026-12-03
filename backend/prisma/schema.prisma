@@ -143,3 +143,23 @@ model Report {
   createdAt DateTime @default(now())
 }
 
+// Launchpad events from the CoinGecko OnchainNewToken WebSocket channel (G4).
+model LaunchEvent {
+  id        String   @id @default(cuid())
+  type      String   // launchpad_new | launchpad_graduated | dex_new
+  mint      String
+  name      String?
+  symbol    String?
+  pool      String?
+  fromPool  String?
+  at        DateTime
+  createdAt DateTime @default(now())
+  // From token info, filled by the launch feed worker: logo, and CoinGecko's is_nsfw flag so the feed can hide such names.
+  imageUrl  String?
+  nsfw      Boolean?
+  checkedAt DateTime?
+
+  @@unique([type, mint])
+  @@index([type, at])
+}
+
