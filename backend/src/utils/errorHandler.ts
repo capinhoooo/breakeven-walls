@@ -130,3 +130,27 @@ export const handleUnauthorizedError = (reply: FastifyReply, reason: string = 'U
   return handleError(reply, 401, reason, 'UNAUTHORIZED');
 };
 
+/**
+ * Handle forbidden errors (403)
+ */
+export const handleForbiddenError = (reply: FastifyReply, reason: string = 'Forbidden'): Promise<FastifyReply> => {
+  return handleError(reply, 403, reason, 'FORBIDDEN');
+};
+
+/**
+ * Handle database errors
+ */
+export const handleDatabaseError = (
+  reply: FastifyReply,
+  operation: string,
+  originalError: Error
+): Promise<FastifyReply> => {
+  return handleError(reply, 500, `Database error during ${operation}`, 'DATABASE_ERROR', originalError, { operation });
+};
+
+/**
+ * Handle internal server errors
+ */
+export const handleServerError = (reply: FastifyReply, originalError: Error): Promise<FastifyReply> => {
+  return handleError(reply, 500, 'Internal server error', 'INTERNAL_ERROR', originalError);
+};
