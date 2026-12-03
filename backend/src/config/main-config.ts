@@ -88,3 +88,34 @@ export const LIVE_TAPE_MINTS: string[] = (process.env.LIVE_TAPE_MINTS ?? '').spl
 // Stream messages per UTC day before the tape pauses (20,000 = 2,000 credits).
 export const LIVE_TAPE_MAX_MSGS_PER_DAY: number = num(process.env.LIVE_TAPE_MAX_MSGS_PER_DAY, 20_000);
 
+// Telegram delivery. The token is only read by src/lib/telegram/client.ts and never logged.
+export const TELEGRAM_BOT_TOKEN: string | null = process.env.TELEGRAM_BOT_TOKEN || null;
+// Channel @username or numeric chat id.
+export const TELEGRAM_CHAT_ID: string | null = process.env.TELEGRAM_CHAT_ID || null;
+export const ALERTS_ENABLED: boolean = process.env.ALERTS_ENABLED !== 'false';
+export const ALERTS_ACTIVE: boolean = ALERTS_ENABLED && !!TELEGRAM_BOT_TOKEN && !!TELEGRAM_CHAT_ID;
+
+const publicUrl = (name: string, fallback: string): string => {
+  const raw = process.env[name] || fallback;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    console.error(`FATAL: ${name} is not a valid URL`);
+    process.exit(1);
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') {
+    console.error(`FATAL: ${name} must be http or https`);
+    process.exit(1);
+  }
+  return u.toString().replace(/\/+$/, '');
+};
+
+// Base URL of the web app, used for links in outgoing messages.
+export const PUBLIC_WEB_URL: string = publicUrl('PUBLIC_WEB_URL', 'http://localhost:3200');
+// Public base URL of this API; Solana Actions need absolute icon and link URLs.
+export const PUBLIC_API_URL: string = publicUrl('PUBLIC_API_URL', `http://localhost:${APP_PORT}`);
+
+// Error log
+export const ERROR_LOG_MAX_RECORDS: number = 10000;
+export const ERROR_LOG_CLEANUP_INTERVAL: string = '0 * * * *';
