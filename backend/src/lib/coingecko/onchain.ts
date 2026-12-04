@@ -28,3 +28,50 @@ export interface TradeRow {
   };
 }
 
+export interface TradesPage {
+  data: TradeRow[];
+  meta?: { next_cursor: string | null };
+}
+
+// Docs: /reference/token-trades-contract-address-range. Max 30-day window, both ends inclusive, per_page <= 300.
+// attempts: the caller splits a slow window instead of waiting through the full retry ladder.
+export const tokenTradesRange = (mint: string, fromSec: number, toSec: number, cursor?: string | null, attempts?: number) =>
+  cgGet<TradesPage>(
+    `/onchain/networks/${NET}/tokens/${mint}/trades/range`,
+    { from: fromSec, to: toSec, per_page: 300, include_anomalous: true, cursor: cursor ?? undefined },
+    0,
+    { attempts }
+  );
+
+export interface TokenInfo {
+  data: {
+    attributes: {
+      address: string;
+      name: string;
+      symbol: string;
+      decimals: number;
+      image_url: Str;
+      /** Docs changelog 2026-10-20: flags NSFW names or symbols. */
+      is_nsfw?: boolean;
+      coingecko_coin_id: Str;
+      gt_score: number | null;
+      categories: string[];
+      holders: {
+        count: number | null;
+        distribution_percentage: Record<string, string> | null;
+        last_updated: Str;
+      } | null;
+      mint_authority: Str;
+      freeze_authority: Str;
+      developer_address: Str;
+      developer_holding_percentage: Str;
+      launchpad_details: {
+        graduation_percentage: number | null;
+        completed: boolean | null;
+        completed_at: Str;
+        migrated_destination_pool_address: Str;
+      } | null;
+    };
+  };
+}
+
