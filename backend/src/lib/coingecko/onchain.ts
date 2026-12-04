@@ -198,3 +198,25 @@ export const tokenPrice = async (mint: string): Promise<CgResponse<number | null
   return { ...res, body: raw ? Number(raw) : null };
 };
 
+// Docs: /reference/onchain-simple-price. Max 100 addresses per call on paid plans; Demo and keyless take 30 (more returns an empty map).
+const PRICE_BATCH = API_TIER === 'pro' ? 100 : 30;
+
+/** Live (uncached) USD prices; mints GeckoTerminal does not know are absent from the map. */
+export async function tokenPrices(mints: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (let i = 0; i < mints.length; i += PRICE_BATCH) {
+    const chunk = mints.slice(i, i + PRICE_BATCH);
+    const res = await cgGet<{ data: { attributes: { token_prices: Record<string, Str> } } }>(
+      `/onchain/simple/networks/${NET}/token_price/${chunk.join(',')}`,
+      {},
+      0
+    );
+    const prices = res.body.data?.attributes?.token_prices ?? {};
+    for (const mint of chunk) {
+      const p = Number(prices[mint]);
+      if (prices[mint] && Number.isFinite(p) && p > 0) out.set(mint, p);
+    }
+  }
+  return out;
+}
+
