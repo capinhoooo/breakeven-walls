@@ -25,3 +25,21 @@ export interface Wall {
   distancePct: number; // from current price to the band's lower edge
 }
 
+export interface Distribution {
+  price: number;
+  float: number;
+  known: number; // supply with a known basis
+  unknown: number;
+  coverage: number; // known / float
+  underwater: number;
+  inProfit: number;
+  buckets: Bucket[];
+  walls: Wall[];
+  supplyToClear: { price: number; supply: number; pctFloat: number }[];
+}
+
+const BINS = 80;
+const MIN_WALL_PCT = 0.5; // a wall must hold at least 0.5% of float
+
+const quantile = (sorted: number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))]!;
+
