@@ -62,3 +62,88 @@ export async function fetchOwnerBalances(
   return { balances, accounts };
 }
 
+/** Full holder scan for one mint: RPC fetch, classification, Holder rows, Token reconciliation fields. */
+export async function scanHolders(
+  mint: string,
+  opts: { poolAddresses: string[]; developer?: string | null },
+): Promise<HolderScanSummary> {
+  if (!isValidSolanaAddress(mint)) throw new Error(`Invalid mint address: ${mint}`);
+  const badPool = opts.poolAddresses.find((p) => !isValidSolanaAddress(p));
+  if (badPool) throw new Error(`Invalid pool address: ${badPool}`);
+  if (opts.developer && !isValidSolanaAddress(opts.developer)) throw new Error(`Invalid developer address: ${opts.developer}`);
+
+  const t0 = performance.now();
+  const info = await getMintInfo(mint);
+  const { balances, accounts } = await fetchOwnerBalances(mint as Address, info.tokenProgram);
+  const tFetch = performance.now();
+
+  const labels = await classifyOwners([...balances.keys()], {
+    poolAddresses: new Set(opts.poolAddresses),
+    developer: opts.developer ?? null,
+  });
+  const tClassify = performance.now();
+
+  let total = 0n;
+  let outOfFloat = 0n;
+  let holderCount = 0;
+  const byClass: Record<string, { owners: number; amount: bigint }> = {};
+  const rows: { mint: string; owner: string; amountRaw: string; class: OwnerClass; program: string | null }[] = [];
+
+  for (const [owner, amount] of balances) {
+    const label = labels.get(owner);
+    if (!label) throw new Error(`Owner ${owner} was not classified`);
+    total += amount;
+    if (OUT_OF_FLOAT.has(label.class)) outOfFloat += amount;
+    if (label.class === 'holder' || label.class === 'dev') holderCount++;
+    if (label.class !== 'holder') {
+      const c = (byClass[label.class] ??= { owners: 0, amount: 0n });
+      c.owners++;
+      c.amount += amount;
+    }
+    rows.push({ mint, owner, amountRaw: amount.toString(), class: label.class, program: label.program ?? null });
+  }
+
+  const floatRaw = (total - outOfFloat).toString();
+  const holdersAt = new Date();
+
+  // Replaces this mint's derived rows atomically so readers never see a half-written set.
+  await prismaQuery.$transaction(
+    async (tx) => {
+      await tx.holder.deleteMany({ where: { mint } });
+      for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
+        await tx.holder.createMany({ data: rows.slice(i, i + INSERT_CHUNK) });
+      }
+      const fields = { decimals: info.decimals, supplyRaw: info.supplyRaw, holderCount, floatRaw, holdersAt };
+      await tx.token.upsert({ where: { mint }, create: { mint, ...fields }, update: fields });
+    },
+    { timeout: 120_000, maxWait: 10_000 },
+  );
+  const tWrite = performance.now();
+
+  const summary: HolderScanSummary = {
+    supplyRaw: info.supplyRaw,
+    decimals: info.decimals,
+    holderCount,
+    floatRaw,
+    excludedByClass: Object.fromEntries(
+      Object.entries(byClass).map(([k, v]) => [k, { owners: v.owners, amountRaw: v.amount.toString() }]),
+    ),
+    // Supply is read before the scan, so a mint or burn in between can cause a small mismatch.
+    sumMatchesSupply: total.toString() === info.supplyRaw,
+    tokenProgram: info.tokenProgram,
+  };
+
+  console.log(
+    JSON.stringify({
+      msg: 'holder scan',
+      mint,
+      accounts,
+      owners: balances.size,
+      fetchMs: Math.round(tFetch - t0),
+      classifyMs: Math.round(tClassify - tFetch),
+      writeMs: Math.round(tWrite - tClassify),
+      sumMatchesSupply: summary.sumMatchesSupply,
+    }),
+  );
+  return summary;
+}
