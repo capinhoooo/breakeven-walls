@@ -164,3 +164,23 @@ export async function cgGet<T>(path: string, params: Params = {}, ttlSec = 0, op
   return { body, sha256, fetchedAt, cached: false, path };
 }
 
+export interface KeyUsage {
+  plan: string;
+  rate_limit_request_per_minute: number;
+  monthly_call_credit: number;
+  current_total_monthly_calls: number;
+  current_remaining_monthly_calls: number;
+  api_key_monthly_call_credit: number;
+  api_key_current_total_monthly_calls: number;
+}
+
+// Docs: https://docs.coingecko.com/reference/api-usage. account-wide totals; use the api_key_* pair for this key.
+export async function getKeyUsage(): Promise<KeyUsage & { api_key_remaining: number }> {
+  const { body } = await cgGet<KeyUsage>('/key');
+  return { ...body, api_key_remaining: body.api_key_monthly_call_credit - body.api_key_current_total_monthly_calls };
+}
+
+export const purgeExpiredCache = async (): Promise<number> => {
+  const { count } = await prismaQuery.apiCache.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  return count;
+};
