@@ -96,3 +96,25 @@ export interface PoolRow {
   };
 }
 
+// Docs: /reference/top-pools-contract-address. 20 per page.
+export const tokenPools = (mint: string, page = 1) =>
+  cgGet<{ data: PoolRow[] }>(
+    `/onchain/networks/${NET}/tokens/${mint}/pools`,
+    { page, include_inactive_source: true, sort: 'h24_volume_usd_liquidity_desc' },
+    1800
+  );
+
+export interface TopHolder {
+  rank: number;
+  address: string;
+  label: Str;
+  amount: string;
+  percentage: string;
+  value: Str;
+  average_buy_price_usd: Str;
+  total_buy_count: number | null;
+  total_sell_count: number | null;
+  unrealized_pnl_usd: Str;
+  realized_pnl_usd: Str;
+}
+
