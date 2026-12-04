@@ -36,3 +36,33 @@ const buildQuery = (params: Params): string => {
   return new URLSearchParams(entries).toString();
 };
 
+/** Thrown on visitor requests when the shared queue is backed up or the visitor budget is spent. */
+export class CoinGeckoBusy extends CoinGeckoError {
+  constructor(path: string) {
+    super('CoinGecko queue busy', 503, path);
+  }
+}
+
+// Requests made while serving an HTTP request run in the user lane (set in an onRequest hook).
+// They fail fast instead of queueing behind workers, and draw from a daily budget, so anonymous traffic can't drain credits.
+const lane = new AsyncLocalStorage<'user'>();
+export const runInUserLane = (fn: () => void): void => lane.run('user', fn);
+const USER_MAX_WAIT_MS = 10_000;
+let userDay = '';
+let userCalls = 0;
+let usageCheckedAt = 0;
+let belowFloor = false;
+
+const chargeUser = async (path: string): Promise<void> => {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day !== userDay) (userDay = day), (userCalls = 0);
+  if (++userCalls > USER_DAILY_CALLS) throw new CoinGeckoBusy(path);
+  // Only paid keys have a /key usage endpoint and a credit balance to protect.
+  if (API_TIER === 'pro' && Date.now() - usageCheckedAt > 60_000) {
+    usageCheckedAt = Date.now();
+    // The /key check itself runs outside the user lane so it never recurses here.
+    belowFloor = await lane.exit(() => getKeyUsage()).then((u) => u.api_key_remaining < CREDIT_FLOOR, () => belowFloor);
+  }
+  if (belowFloor) throw new CoinGeckoBusy(path);
+};
+
