@@ -118,3 +118,29 @@ export interface TopHolder {
   realized_pnl_usd: Str;
 }
 
+// Default is 10 rows; Solana max is 40.
+export const topHolders = (mint: string) =>
+  cgGet<{ data: { attributes: { last_updated_at: string; holders: TopHolder[] } } }>(
+    `/onchain/networks/${NET}/tokens/${mint}/top_holders`,
+    { holders: 40, include_pnl_details: true },
+    600
+  );
+
+export interface TopTrader {
+  address: string;
+  name: Str;
+  label: Str;
+  type: Str;
+  realized_pnl_usd: Str;
+  unrealized_pnl_usd: Str;
+  token_balance: Str;
+  average_buy_price_usd: Str;
+  average_sell_price_usd: Str;
+  total_buy_count: number | null;
+  total_sell_count: number | null;
+  total_buy_token_amount: Str;
+  total_sell_token_amount: Str;
+  total_buy_usd: Str;
+  total_sell_usd: Str;
+}
+
