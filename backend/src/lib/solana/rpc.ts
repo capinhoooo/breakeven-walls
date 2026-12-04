@@ -53,3 +53,35 @@ export async function withRpcRetry<T>(label: string, fn: () => Promise<T>, attem
   }
 }
 
+// COption<Pubkey>: 4-byte LE tag (0 None, 1 Some) followed by 32 bytes.
+const readOptionalPubkey = (data: Uint8Array, offset: number): string | null => {
+  const tag = new DataView(data.buffer, data.byteOffset).getUint32(offset, true);
+  if (tag === 0) return null;
+  if (tag !== 1) throw new Error(`Invalid COption tag ${tag} at offset ${offset}`);
+  return addressDecoder.decode(data.subarray(offset + 4, offset + 36));
+};
+
+/** Reads an SPL Token or Token-2022 mint. Throws if the account is missing or not a mint. */
+export async function getMintInfo(mint: string): Promise<MintInfo> {
+  if (!isAddress(mint)) throw new Error(`Invalid mint address: ${mint}`);
+  const { value } = await withRpcRetry('getAccountInfo', () =>
+    mainnetRpc.getAccountInfo(mint, { encoding: 'base64', commitment: 'confirmed' }).send(),
+  );
+  if (!value) throw new Error(`Mint account not found: ${mint}`);
+  if (value.owner !== TOKEN_PROGRAM && value.owner !== TOKEN_2022_PROGRAM) {
+    throw new Error(`Account ${mint} is owned by ${value.owner}, not a token program`);
+  }
+  const data = decodeBase64(value.data[0]);
+  // Token-2022 mints with extensions are padded to 165 bytes and carry AccountType 1 at offset 165.
+  const isMint = data.length === MINT_BASE_LEN || (value.owner === TOKEN_2022_PROGRAM && data.length > 165 && data[165] === 1);
+  if (!isMint) throw new Error(`Account ${mint} is not a mint (${data.length} bytes)`);
+  if (data[45] !== 1) throw new Error(`Mint ${mint} is not initialized`);
+  const view = new DataView(data.buffer, data.byteOffset);
+  return {
+    tokenProgram: value.owner,
+    decimals: data[44]!,
+    supplyRaw: view.getBigUint64(36, true).toString(),
+    mintAuthority: readOptionalPubkey(data, 0),
+    freezeAuthority: readOptionalPubkey(data, 46),
+  };
+}
