@@ -92,3 +92,44 @@ const PUBLIC_PATHS = [
 ];
 export const isPublicPath = (path: string): boolean => PUBLIC_PATHS.some((re) => re.test(path));
 
+/** Where a path goes for this server's tier; throws 503 for endpoints that need a paid plan. */
+export function routeFor(path: string, query: string, tier = API_TIER, key = COINGECKO_API_KEY): { url: string; headers: Record<string, string> } {
+  const qs = query ? `?${query}` : '';
+  if (tier === 'pro') return { url: `${COINGECKO_BASE_URL}${path}${qs}`, headers: { 'x-cg-pro-api-key': key } };
+  if (!isPublicPath(path)) throw new CoinGeckoError('Read-only mode: this endpoint needs a paid CoinGecko plan', 503, path);
+  if (tier === 'demo') return { url: `https://api.coingecko.com/api/v3${path}${qs}`, headers: { 'x-cg-demo-api-key': key } };
+  // Keyless: GeckoTerminal's public API takes the same path without /onchain (CoinGecko docs, keyless access).
+  return { url: `https://api.geckoterminal.com/api/v2${path.slice('/onchain'.length)}${qs}`, headers: {} };
+}
+
+async function fetchRaw(path: string, query: string, maxAttempts = MAX_ATTEMPTS): Promise<{ text: string; status: number }> {
+  const { url, headers } = routeFor(path, query);
+  if (lane.getStore() === 'user') await chargeUser(path);
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    await acquireSlot(path);
+    try {
+      const res = await fetch(url, {
+        headers: { accept: 'application/json', ...headers },
+        signal: AbortSignal.timeout(30_000),
+      });
+      const text = await res.text();
+      if (res.ok) return { text, status: res.status };
+      // 408 (upstream timeout, seen on trades/range) and 429 are retryable; other 4xx are not.
+      if (!RETRYABLE.has(res.status) && res.status < 500) {
+        throw new CoinGeckoError(`CoinGecko ${res.status} on ${path}: ${text.slice(0, 200)}`, res.status, path);
+      }
+      const retryAfter = Number(res.headers.get('retry-after'));
+      lastErr = new CoinGeckoError(`CoinGecko ${res.status} on ${path}`, res.status, path);
+      const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : Math.min(60_000, 2000 * 2 ** attempt);
+      if (res.status === 429) coolUntil = Math.max(coolUntil, Date.now() + wait);
+      await sleep(wait);
+    } catch (err) {
+      if (err instanceof CoinGeckoBusy || (err instanceof CoinGeckoError && !RETRYABLE.has(err.status) && err.status < 500)) throw err;
+      lastErr = err;
+      await sleep(1000 * 2 ** attempt);
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(`CoinGecko request failed: ${path}`);
+}
+
