@@ -179,3 +179,22 @@ export const poolOhlcv = (
     timeframe === 'day' ? 3600 : 300
   );
 
+// Docs: /reference/token-ohlcv-token-address (Analyst+). CoinGecko picks the token's most liquid pool at request
+// time, so the chart follows migrations instead of a pool we stored when the token was first synced.
+export const tokenOhlcv = (mint: string, timeframe: 'day' | 'hour', opts: { aggregate?: number; limit?: number } = {}) =>
+  cgGet<{ data: { attributes: { ohlcv_list: OhlcvRow[] } } }>(
+    `/onchain/networks/${NET}/tokens/${mint}/ohlcv/${timeframe}`,
+    { aggregate: opts.aggregate ?? 1, limit: opts.limit ?? 1000, currency: 'usd' },
+    timeframe === 'day' ? 3600 : 300
+  );
+
+export const tokenPrice = async (mint: string): Promise<CgResponse<number | null>> => {
+  const res = await cgGet<{ data: { attributes: { token_prices: Record<string, Str> } } }>(
+    `/onchain/simple/networks/${NET}/token_price/${mint}`,
+    { include_24hr_price_change: true, include_total_reserve_in_usd: true },
+    60
+  );
+  const raw = res.body.data.attributes.token_prices[mint];
+  return { ...res, body: raw ? Number(raw) : null };
+};
+
