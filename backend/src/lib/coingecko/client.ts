@@ -66,3 +66,29 @@ const chargeUser = async (path: string): Promise<void> => {
   if (belowFloor) throw new CoinGeckoBusy(path);
 };
 
+// Evenly spaced requests: bursts inside the minute were rejected with 429 at 400 req/min (2026-12-08).
+// A 429 also pushes every caller back for a cool-down.
+let nextSlot = 0;
+let coolUntil = 0;
+const acquireSlot = async (path: string): Promise<void> => {
+  const gap = 60_000 / COINGECKO_MAX_RPM;
+  const now = Date.now();
+  const at = Math.max(now, nextSlot, coolUntil);
+  if (lane.getStore() === 'user' && at - now > USER_MAX_WAIT_MS) throw new CoinGeckoBusy(path);
+  nextSlot = at + gap;
+  if (at > now) await sleep(at - now);
+};
+
+const MAX_ATTEMPTS = 6;
+const RETRYABLE = new Set([408, 429]);
+
+// Public on-chain basics that the free Demo plan and keyless access both serve (demo endpoint overview).
+const PUBLIC_PATHS = [
+  /^\/onchain\/networks\/solana\/tokens\/[^/]+\/pools$/,
+  /^\/onchain\/networks\/solana\/pools\/[^/]+\/ohlcv\/(day|hour|minute)$/,
+  /^\/onchain\/networks\/solana\/tokens\/[^/]+\/info$/,
+  /^\/onchain\/networks\/solana\/tokens\/[^/]+$/,
+  /^\/onchain\/simple\/networks\/solana\/token_price\/[^/]+$/,
+];
+export const isPublicPath = (path: string): boolean => PUBLIC_PATHS.some((re) => re.test(path));
+
