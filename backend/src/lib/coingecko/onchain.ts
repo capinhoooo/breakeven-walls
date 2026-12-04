@@ -75,3 +75,24 @@ export interface TokenInfo {
   };
 }
 
+export const tokenInfo = (mint: string) => cgGet<TokenInfo>(`/onchain/networks/${NET}/tokens/${mint}/info`, {}, 3600);
+
+export interface PoolRow {
+  id: string;
+  attributes: {
+    address: string;
+    name: string;
+    pool_created_at: Str;
+    base_token_price_usd: Str;
+    quote_token_price_usd: Str;
+    reserve_in_usd: Str;
+    volume_usd: Record<string, Str>;
+    transactions: Record<string, { buys: number; sells: number; buyers: number; sellers: number; unique_traders?: number }>;
+  };
+  relationships: {
+    base_token: { data: { id: string } };
+    quote_token: { data: { id: string } };
+    dex: { data: { id: string } };
+  };
+}
+
