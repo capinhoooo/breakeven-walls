@@ -133,3 +133,34 @@ async function fetchRaw(path: string, query: string, maxAttempts = MAX_ATTEMPTS)
   throw lastErr instanceof Error ? lastErr : new Error(`CoinGecko request failed: ${path}`);
 }
 
+/**
+ * GET a CoinGecko endpoint. ttlSec > 0 uses the Postgres cache; 0 always hits the API.
+ * Every response is hashed so snapshots can cite exactly what they were built from.
+ */
+export async function cgGet<T>(path: string, params: Params = {}, ttlSec = 0, opts: { attempts?: number } = {}): Promise<CgResponse<T>> {
+  const query = buildQuery(params);
+  const key = `${path}?${query}`;
+
+  if (ttlSec > 0) {
+    const hit = await prismaQuery.apiCache.findUnique({ where: { key } });
+    if (hit && hit.expiresAt > new Date()) {
+      return { body: hit.body as T, sha256: hit.sha256, fetchedAt: hit.fetchedAt, cached: true, path };
+    }
+  }
+
+  const { text } = await fetchRaw(path, query, opts.attempts);
+  const body = JSON.parse(text) as T;
+  const sha256 = sha256Hex(text);
+  const fetchedAt = new Date();
+
+  if (ttlSec > 0) {
+    const expiresAt = new Date(fetchedAt.getTime() + ttlSec * 1000);
+    await prismaQuery.apiCache.upsert({
+      where: { key },
+      create: { key, path, body: body as object, sha256, fetchedAt, expiresAt },
+      update: { body: body as object, sha256, fetchedAt, expiresAt },
+    });
+  }
+  return { body, sha256, fetchedAt, cached: false, path };
+}
+
