@@ -144,3 +144,38 @@ export interface TopTrader {
   total_sell_usd: Str;
 }
 
+// Default is 10 rows; max 50. Beta, tokens created after 2023-09-01 only.
+export const topTraders = (mint: string, sort: 'token_balance_desc' | 'total_buy_usd_desc' = 'token_balance_desc') =>
+  cgGet<{ data: { attributes: { traders: TopTrader[] } } }>(
+    `/onchain/networks/${NET}/tokens/${mint}/top_traders`,
+    { traders: 50, sort, include_address_label: true },
+    600
+  );
+
+export const holdersChart = (mint: string, days: '7' | '30' | 'max' = 'max') =>
+  cgGet<{ data: { attributes: { token_holders_list: [string, number][] } } }>(
+    `/onchain/networks/${NET}/tokens/${mint}/holders_chart`,
+    { days },
+    3600
+  );
+
+export type OhlcvRow = [number, number, number, number, number, number];
+
+// Docs: /reference/pool-ohlcv-contract-address. limit <= 1000, page backward with before_timestamp.
+export const poolOhlcv = (
+  pool: string,
+  timeframe: 'day' | 'hour' | 'minute',
+  opts: { aggregate?: number; beforeTimestamp?: number; limit?: number; token?: string } = {}
+) =>
+  cgGet<{ data: { attributes: { ohlcv_list: OhlcvRow[] } } }>(
+    `/onchain/networks/${NET}/pools/${pool}/ohlcv/${timeframe}`,
+    {
+      aggregate: opts.aggregate ?? 1,
+      before_timestamp: opts.beforeTimestamp,
+      limit: opts.limit ?? 1000,
+      token: opts.token,
+      currency: 'usd',
+    },
+    timeframe === 'day' ? 3600 : 300
+  );
+
