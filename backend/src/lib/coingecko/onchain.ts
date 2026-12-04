@@ -220,3 +220,37 @@ export async function tokenPrices(mints: string[]): Promise<Map<string, number>>
   return out;
 }
 
+export interface WalletTokenStat {
+  network: string;
+  address: string;
+  symbol: string;
+  realized_pnl_usd: Str;
+  unrealized_pnl_usd: Str;
+  average_buy_price_usd: Str;
+  average_sell_price_usd: Str;
+  total_buy_count: number;
+  total_sell_count: number;
+  total_buy_token_amount: Str;
+  total_sell_token_amount: Str;
+  total_buy_usd: Str;
+  total_sell_usd: Str;
+}
+
+// Docs: /reference/wallet-pnl. networks is required; per_page <= 300.
+export const walletPnl = (address: string, page = 1) =>
+  cgGet<{ data: { attributes: { token_stats: WalletTokenStat[] } } }>(
+    `/onchain/wallets/${address}/pnl`,
+    { networks: NET, page, per_page: 300 },
+    300
+  );
+
+// Docs: /reference/wallet-trades (Analyst+, Solana since 2026-12-01). from/to together, window <= 30 days, per_page <= 300.
+export const walletTrades = (wallet: string, mint: string, fromSec: number, toSec: number, cursor?: string | null) =>
+  cgGet<TradesPage>(`/onchain/networks/${NET}/wallets/${wallet}/trades`, {
+    token: mint,
+    from: fromSec,
+    to: toSec,
+    per_page: 300,
+    include_anomalous: true,
+    cursor: cursor ?? undefined,
+  }, 3600);
