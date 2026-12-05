@@ -75,3 +75,25 @@ function mhParts(days: Map<number, DayCounts>): MhParts {
   return { num, den };
 }
 
+export const mhRatio = (p: MhParts): number | null => (p.den > 0 ? p.num / p.den : null);
+const mh = (days: Map<number, DayCounts>): number | null => mhRatio(mhParts(days));
+
+function classify(prevClose: number, high: number, low: number, b: number): State {
+  if (prevClose < b && high >= b) return 'TOUCH_UP';
+  if (high < b) return 'UNDER';
+  if (low > b) return 'PROFIT';
+  return 'TOUCH_DOWN';
+}
+
+// Deterministic PRNG so the same snapshot input gives the same CI (reproducible, hashable).
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
