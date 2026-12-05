@@ -227,3 +227,21 @@ async function validateAgainstCoinGecko(
   return { compared: rows.length, within2pct: within2, within10pct: within10, netWithin2pct: netWithin2, rows: rows.slice(0, 50) };
 }
 
+/** Anchor a snapshot hash on Solana (SAS). No-op when no attester key is configured. */
+export async function attestSnapshot(id: string) {
+  const snap = await prismaQuery.snapshot.findUniqueOrThrow({ where: { id } });
+  if (snap.attestation) return snap;
+  const res = await publishAttestation({
+    subject: snap.mint,
+    kind: 'snapshot',
+    method: snap.method,
+    day: Math.floor(snap.day.getTime() / 1000),
+    coverageBps: Math.round(Math.min(1, Math.max(0, snap.coverage)) * 10_000),
+    sha256: snap.sha256,
+  });
+  if (!res) return snap;
+  return prismaQuery.snapshot.update({ where: { id }, data: { attestation: res.attestation, attestTx: res.signature } });
+}
+
+export const latestSnapshot = (mint: string, method?: string) =>
+  prismaQuery.snapshot.findFirst({ where: { mint, ...(method ? { method } : {}) }, orderBy: { createdAt: 'desc' } });
