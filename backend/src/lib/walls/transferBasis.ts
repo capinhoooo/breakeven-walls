@@ -69,3 +69,48 @@ async function incomingTransfers(wallet: string, mint: string, fromSec: number, 
   return { rows, calls };
 }
 
+export async function assignTransferBasis(
+  mint: string,
+  unknown: { wallet: string; qty: number }[],
+  positions: Map<string, Position>,
+  trades: TradeLite[],
+  sinceSec: number
+): Promise<{ results: TransferBasis[]; calls: number; wallets: number }> {
+  const nowSec = Math.floor(Date.now() / 1000) - 120;
+  const targets = [...unknown].sort((a, b) => b.qty - a.qty).slice(0, MAX_WALLETS);
+  let calls = 0;
+  const results = await Promise.all(
+    targets.map(async ({ wallet, qty }) => {
+      try {
+        const { rows, calls: c } = await incomingTransfers(wallet, mint, sinceSec, nowSec, qty);
+        calls += c;
+        rows.sort((a, b) => Date.parse(b.attributes.block_timestamp) - Date.parse(a.attributes.block_timestamp));
+        let left = qty;
+        let usd = 0;
+        let inherited = 0;
+        let market = 0;
+        for (const r of rows) {
+          if (left <= 0) break;
+          const a = r.attributes;
+          const amt = rowAmount(r);
+          if (!(amt > 0)) continue;
+          const take = Math.min(left, amt);
+          const sender = positions.get(a.from_address);
+          const senderBasis = sender && sender.qty > 0 ? sender.cost / sender.qty : null;
+          const px = senderBasis ?? priceAt(trades, Date.parse(a.block_timestamp));
+          if (px === null) continue;
+          usd += take * px;
+          if (senderBasis !== null) inherited += take;
+          else market += take;
+          left -= take;
+        }
+        const assigned = inherited + market;
+        return assigned > 0 ? { wallet, qty: assigned, basis: usd / assigned, inherited, market } : null;
+      } catch (err) {
+        console.warn(`[TransferBasis] ${wallet} skipped:`, err instanceof Error ? err.message : err);
+        return null;
+      }
+    })
+  );
+  return { results: results.filter((r): r is TransferBasis => r !== null), calls, wallets: targets.length };
+}
