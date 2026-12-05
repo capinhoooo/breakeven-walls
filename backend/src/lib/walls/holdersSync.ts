@@ -22,3 +22,30 @@ export async function refreshHolders(mint: string, force = false): Promise<Holde
   }
 }
 
+/** Published per token: our chain-derived holder count and float versus GeckoTerminal's holder count. */
+export async function reconciliation(mint: string) {
+  const token = await prismaQuery.token.findUnique({ where: { mint } });
+  if (!token?.holdersAt) return null;
+  const byClass = await prismaQuery.holder.groupBy({ by: ['class'], where: { mint }, _count: true });
+  const amounts = await prismaQuery.holder.findMany({ where: { mint }, select: { class: true, amountRaw: true } });
+  const sums: Record<string, bigint> = {};
+  for (const a of amounts) sums[a.class] = (sums[a.class] ?? 0n) + BigInt(a.amountRaw);
+  const total = Object.values(sums).reduce((s, v) => s + v, 0n);
+  let geckoHolders: number | null = null;
+  try {
+    geckoHolders = (await tokenInfo(mint)).body.data.attributes.holders?.count ?? null;
+  } catch {
+    geckoHolders = null;
+  }
+  const dec = token.decimals ?? 0;
+  const toUi = (v: bigint) => Number(v) / 10 ** dec;
+  return {
+    scannedAt: token.holdersAt.toISOString(),
+    holders: token.holderCount,
+    geckoTerminalHolders: geckoHolders,
+    supply: token.supplyRaw ? toUi(BigInt(token.supplyRaw)) : null,
+    float: token.floatRaw ? toUi(BigInt(token.floatRaw)) : null,
+    balancesSumToSupply: token.supplyRaw ? total === BigInt(token.supplyRaw) : null,
+    byClass: byClass.map((c) => ({ class: c.class, owners: c._count, amount: toUi(sums[c.class] ?? 0n) })),
+  };
+}
