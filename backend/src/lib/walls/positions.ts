@@ -75,3 +75,28 @@ export interface DayBar {
   traded: boolean;
 }
 
+/** Bars of `periodMs` from our own (non-anomalous) trades; gaps carry the last close forward. */
+export function dailyBars(trades: TradeLite[], periodMs = 86_400_000): DayBar[] {
+  if (!trades.length) return [];
+  const byDay = new Map<number, DayBar>();
+  for (const t of trades) {
+    const d = Math.floor(t.ts.getTime() / periodMs);
+    const b = byDay.get(d);
+    if (!b) byDay.set(d, { day: d, high: t.priceUsd, low: t.priceUsd, close: t.priceUsd, traded: true });
+    else {
+      if (t.priceUsd > b.high) b.high = t.priceUsd;
+      if (t.priceUsd < b.low) b.low = t.priceUsd;
+      b.close = t.priceUsd;
+    }
+  }
+  const first = Math.floor(trades[0]!.ts.getTime() / periodMs);
+  const last = Math.floor(trades[trades.length - 1]!.ts.getTime() / periodMs);
+  const out: DayBar[] = [];
+  let prevClose = trades[0]!.priceUsd;
+  for (let d = first; d <= last; d++) {
+    const b = byDay.get(d) ?? { day: d, high: prevClose, low: prevClose, close: prevClose, traded: false };
+    out.push(b);
+    prevClose = b.close;
+  }
+  return out;
+}
