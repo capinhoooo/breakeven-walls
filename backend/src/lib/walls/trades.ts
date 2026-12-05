@@ -97,3 +97,72 @@ export class BudgetExceeded extends Error {
 }
 export type CallBudget = { left: number };
 
+export async function fetchWindow(mint: string, fromSec: number, toSec: number, budget?: CallBudget): Promise<{ fills: Fill[]; calls: number }> {
+  const seen = new Set<string>();
+  const fills: Fill[] = [];
+  type Task = { from: number; to: number; cursor: string | null; pages: number };
+  const queue: Task[] = [];
+  for (let s = fromSec; s <= toSec; s += SLICE) queue.push({ from: s, to: Math.min(s + SLICE - 1, toSec), cursor: null, pages: 0 });
+  let calls = 0;
+  let splits = 0;
+  let active = 0;
+
+  const runTask = async (t: Task) => {
+    let body: Awaited<ReturnType<typeof tokenTradesRange>>['body'];
+    if (budget && budget.left-- <= 0) throw new BudgetExceeded();
+    try {
+      // Wide windows get 2 attempts, then split; a narrow window gets the full retry ladder.
+      ({ body } = await tokenTradesRange(mint, t.from, t.to, t.cursor, t.to - t.from > MIN_SPLIT_SEC ? 2 : undefined));
+    } catch (err) {
+      // Upstream timeouts on heavy windows: re-query the window as two halves (seen ids dedupe overlap).
+      if (!isTimeout(err) || t.to - t.from <= MIN_SPLIT_SEC) throw err;
+      const mid = Math.floor((t.from + t.to) / 2);
+      queue.push({ from: t.from, to: mid, cursor: null, pages: 0 }, { from: mid + 1, to: t.to, cursor: null, pages: 0 });
+      splits++;
+      return;
+    }
+    calls++;
+    let oldest = Infinity;
+    for (const row of body.data) {
+      const ts = Date.parse(row.attributes.block_timestamp) / 1000;
+      if (ts < oldest) oldest = ts;
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      const f = toFill(row, mint);
+      if (f) fills.push(f);
+    }
+    const next = body.meta?.next_cursor ?? null;
+    if (!next) return;
+    oldest = Math.floor(oldest);
+    const covered = Math.max(1, t.to - oldest);
+    const remainingPages = (oldest - t.from) / covered;
+    if (t.pages === 0 && remainingPages > PAGES_BEFORE_SPLIT && oldest - t.from > 60) {
+      const k = Math.min(MAX_SPLIT, Math.ceil(remainingPages / PAGES_BEFORE_SPLIT));
+      const step = Math.ceil((oldest - t.from + 1) / k);
+      for (let a = t.from; a <= oldest; a += step) queue.push({ from: a, to: Math.min(a + step - 1, oldest), cursor: null, pages: 0 });
+      // Split points can cut through one second; the last one ends at `oldest` inclusive.
+      return;
+    }
+    queue.push({ ...t, cursor: next, pages: t.pages + 1 });
+  };
+
+  await new Promise<void>((resolve, reject) => {
+    const pump = () => {
+      if (!queue.length && active === 0) return resolve();
+      while (active < CONCURRENCY && queue.length) {
+        const t = queue.shift()!;
+        active++;
+        runTask(t)
+          .then(() => {
+            active--;
+            pump();
+          })
+          .catch(reject);
+      }
+    };
+    pump();
+  });
+  if (splits) console.log(JSON.stringify({ msg: 'trades window split after timeouts', mint, splits }));
+  return { fills: netFills(fills), calls };
+}
+
