@@ -187,3 +187,43 @@ function sellPressure(d: Distribution, share: SupplySold) {
   };
 }
 
+async function saveSnapshot(mint: string, method: string, coverage: number, payload: object) {
+  const json = canonicalJson(payload);
+  const sha256 = sha256Hex(json);
+  const day = startOfDay();
+  return prismaQuery.snapshot.upsert({
+    where: { mint_day_method: { mint, day, method } },
+    create: { mint, day, method, coverage, payload: JSON.parse(json), sha256 },
+    update: { coverage, payload: JSON.parse(json), sha256, attestation: null, attestTx: null },
+  });
+}
+
+/** Compare our per-wallet buy totals with CoinGecko top_traders (TECH_RESEARCH 3.5 point 1). */
+async function validateAgainstCoinGecko(
+  mint: string,
+  positions: ReturnType<typeof computePositions>,
+  sources: Source[]
+) {
+  const res = await topTraders(mint, 'total_buy_usd_desc');
+  sources.push({ path: res.path, sha256: res.sha256, fetchedAt: res.fetchedAt.toISOString() });
+  const rows = res.body.data.attributes.traders
+    .filter((t) => t.total_buy_usd && t.total_buy_token_amount && Number(t.total_buy_token_amount) > 0)
+    .map((t) => {
+      const ours = positions.get(t.address);
+      const theirQty = Number(t.total_buy_token_amount);
+      const theirUsd = Number(t.total_buy_usd);
+      const qtyDiff = ours ? Math.abs(ours.buyQty - theirQty) / theirQty : 1;
+      const usdDiff = ours ? Math.abs(ours.buyUsd - theirUsd) / theirUsd : 1;
+      // Net flow (buys minus sells) is what positions use. top_traders counts gross legs, so a bot that
+      // buys and sells inside one tx shows huge gross buys while its net, and ours, is zero.
+      const theirNet = theirQty - Number(t.total_sell_token_amount ?? 0);
+      const ourNet = ours ? ours.qty - ours.untrackedSold : 0;
+      const netDiff = Math.abs(ourNet - theirNet) / theirQty;
+      return { address: t.address, theirQty, ourQty: ours?.buyQty ?? 0, theirUsd, ourUsd: ours?.buyUsd ?? 0, qtyDiff, usdDiff, theirNet, ourNet, netDiff };
+    });
+  const within2 = rows.filter((r) => r.qtyDiff <= 0.02 && r.usdDiff <= 0.02).length;
+  const within10 = rows.filter((r) => r.qtyDiff <= 0.1 && r.usdDiff <= 0.1).length;
+  const netWithin2 = rows.filter((r) => r.netDiff <= 0.02).length;
+  return { compared: rows.length, within2pct: within2, within10pct: within10, netWithin2pct: netWithin2, rows: rows.slice(0, 50) };
+}
+
