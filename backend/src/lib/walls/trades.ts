@@ -166,3 +166,42 @@ export async function fetchWindow(mint: string, fromSec: number, toSec: number, 
   return { fills: netFills(fills), calls };
 }
 
+/** Token metadata and pools from CoinGecko; sets firstPoolAt, the backfill start. */
+export async function syncTokenMeta(mint: string): Promise<void> {
+  const [{ body: info }, ...poolPages] = await Promise.all([tokenInfo(mint), tokenPools(mint, 1), tokenPools(mint, 2)]);
+  const a = info.data.attributes;
+  const pools = poolPages.flatMap((p) => p.body.data);
+  const dated = pools
+    .filter((p) => p.attributes.pool_created_at)
+    .sort((x, y) => Date.parse(x.attributes.pool_created_at!) - Date.parse(y.attributes.pool_created_at!));
+  const first = dated[0];
+
+  await prismaQuery.token.upsert({
+    where: { mint },
+    create: { mint },
+    update: {},
+  });
+  await prismaQuery.token.update({
+    where: { mint },
+    data: {
+      symbol: cleanText(a.symbol, 32),
+      name: cleanText(a.name),
+      decimals: a.decimals,
+      imageUrl: a.image_url,
+      developer: a.developer_address,
+      launchpad: first?.relationships.dex.data.id ?? null,
+      firstPoolAt: first ? new Date(first.attributes.pool_created_at!) : null,
+    },
+  });
+  for (const p of pools) {
+    const data = {
+      mint,
+      dex: p.relationships.dex.data.id,
+      name: p.attributes.name,
+      createdAt: p.attributes.pool_created_at ? new Date(p.attributes.pool_created_at) : null,
+      reserveUsd: p.attributes.reserve_in_usd ? Number(p.attributes.reserve_in_usd) : null,
+    };
+    await prismaQuery.pool.upsert({ where: { address: p.attributes.address }, create: { address: p.attributes.address, ...data }, update: data });
+  }
+}
+
