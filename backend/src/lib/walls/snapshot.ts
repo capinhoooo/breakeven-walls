@@ -145,3 +145,25 @@ export async function buildFullSnapshot(mint: string) {
   return saveSnapshot(mint, 'avg-v1', distribution.coverage, payload);
 }
 
+export async function buildSampledSnapshot(mint: string) {
+  const token = await prismaQuery.token.findUnique({ where: { mint } });
+  const dec = token?.decimals ?? 0;
+  const floatOverride = token?.floatRaw ? Number(BigInt(token.floatRaw)) / 10 ** dec : null;
+  const s = await buildSampled(mint, floatOverride);
+  const payload = {
+    version: 1,
+    mint,
+    method: 'sampled-v1',
+    mode: 'sampled' as const,
+    balanceSource: 'coingecko-top-wallets',
+    generatedAt: new Date().toISOString(),
+    distribution: s.distribution,
+    excluded: s.excluded,
+    supplyEstimate: s.supplyEstimate,
+    sources: s.sources,
+  };
+  // Upsert: the token page fetches details and walls in parallel, and both may create the row.
+  if (!token) await prismaQuery.token.upsert({ where: { mint }, create: { mint }, update: {} });
+  return saveSnapshot(mint, 'sampled-v1', s.distribution.coverage, payload);
+}
+
