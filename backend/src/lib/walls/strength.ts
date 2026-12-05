@@ -50,3 +50,28 @@ export interface StrengthResult {
   supplySold: SupplySold;
 }
 
+export interface SupplySold {
+  touch: number | null; // sold qty / held qty, over break-even touches
+  under: number | null; // same, holders within 25% below break-even (baseline)
+  ci: [number, number] | null; // 95% CI of `touch`, periods resampled
+  periods: number;
+}
+
+// MH parts are kept so ratios can be pooled exactly across tokens (strata = token-day).
+export interface MhParts {
+  num: number;
+  den: number;
+}
+
+function mhParts(days: Map<number, DayCounts>): MhParts {
+  let num = 0;
+  let den = 0;
+  for (const c of days.values()) {
+    const n = c.t + c.u;
+    if (!c.t || !c.u) continue;
+    num += (c.ts * c.u) / n;
+    den += (c.us * c.t) / n;
+  }
+  return { num, den };
+}
+
