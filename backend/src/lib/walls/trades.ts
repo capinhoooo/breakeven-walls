@@ -46,3 +46,28 @@ export function toFill(row: TradeRow, mint: string): Fill | null {
   };
 }
 
+/** Net fills per (tx, wallet) so multi-hop routes through the token cancel out. */
+export function netFills(fills: Fill[]): Fill[] {
+  const map = new Map<string, Fill & { usd: number }>();
+  for (const f of fills) {
+    const k = `${f.txHash}:${f.wallet}`;
+    const cur = map.get(k);
+    if (!cur) map.set(k, { ...f, usd: f.qty * f.priceUsd });
+    else {
+      cur.qty += f.qty;
+      cur.usd += f.qty * f.priceUsd;
+      cur.anomalous ||= f.anomalous;
+    }
+  }
+  const out: Fill[] = [];
+  for (const f of map.values()) {
+    if (f.qty === 0) continue;
+    // Net price is the USD value per net token; fall back when legs nearly cancel.
+    const p = f.usd / f.qty;
+    const priceUsd = p > 0 && Number.isFinite(p) ? p : f.priceUsd;
+    if (Math.abs(f.qty) * priceUsd < DUST_USD) continue;
+    out.push({ txHash: f.txHash, wallet: f.wallet, qty: f.qty, priceUsd, ts: f.ts, block: f.block, anomalous: f.anomalous });
+  }
+  return out;
+}
+
