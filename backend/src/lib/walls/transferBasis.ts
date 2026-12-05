@@ -42,3 +42,30 @@ export function priceAt(trades: TradeLite[], t: number): number | null {
   return ans >= 0 ? trades[ans]!.priceUsd : trades.length ? trades[0]!.priceUsd : null;
 }
 
+const rowAmount = (r: TransferRow): number => {
+  const a = r.attributes;
+  return a.amount !== null ? Number(a.amount) : Number(a.amount_raw) / 10 ** a.decimals;
+};
+
+async function incomingTransfers(wallet: string, mint: string, fromSec: number, toSec: number, need: number): Promise<{ rows: TransferRow[]; calls: number }> {
+  const rows: TransferRow[] = [];
+  let calls = 0;
+  let covered = 0;
+  // Newest windows first: the unknown part of a balance is most likely the most recent inflow.
+  for (let to = toSec, n = 0; to > fromSec && n < MAX_WINDOWS && covered < need && calls < MAX_PAGES_PER_WALLET; to -= WINDOW, n++) {
+    const from = Math.max(fromSec, to - WINDOW + 1);
+    let cursor: string | null = null;
+    do {
+      const res: { body: TransferPage } = await cgGet<TransferPage>(
+        `/onchain/networks/solana/wallets/${wallet}/transfers`,
+        { token: mint, direction: 'in', from, to, per_page: 300, cursor: cursor ?? undefined }
+      );
+      calls++;
+      rows.push(...res.body.data);
+      for (const r of res.body.data) covered += rowAmount(r) || 0;
+      cursor = res.body.meta?.next_cursor ?? null;
+    } while (cursor && covered < need && calls < MAX_PAGES_PER_WALLET);
+  }
+  return { rows, calls };
+}
+
