@@ -71,3 +71,29 @@ export function netFills(fills: Fill[]): Fill[] {
   return out;
 }
 
+const SLICE = DAY;
+const CONCURRENCY = 12;
+const PAGES_BEFORE_SPLIT = 4;
+const MAX_SPLIT = 8;
+const MIN_SPLIT_SEC = 300;
+
+const isTimeout = (err: unknown): boolean =>
+  (err instanceof CoinGeckoError && (err.status === 408 || err.status >= 500)) ||
+  (err instanceof Error && (err.name === 'TimeoutError' || /timed out/i.test(err.message)));
+
+/**
+ * Fetch every trade in [fromSec, toSec] (<= 30 days), deduped by trade id.
+ * Cursor paging is sequential (~1 s per page, measured 2026-12-08) and launch days are dense,
+ * so ranges are split adaptively: after the first page (newest first) we estimate how many pages
+ * remain from the time span it covered, and split the rest into parallel sub-ranges.
+ * Sub-ranges overlap by one second at the split point; the id set dedupes it.
+ * A transaction has one block time, so netting per (tx, wallet) is unaffected.
+ */
+/** Thrown when an on-demand backfill spends its call budget; checked before every page, not per window. */
+export class BudgetExceeded extends Error {
+  constructor() {
+    super('Call budget reached');
+  }
+}
+export type CallBudget = { left: number };
+
