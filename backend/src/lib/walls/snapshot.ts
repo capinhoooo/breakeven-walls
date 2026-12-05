@@ -167,3 +167,23 @@ export async function buildSampledSnapshot(mint: string) {
   return saveSnapshot(mint, 'sampled-v1', s.distribution.coverage, payload);
 }
 
+/**
+ * Expected selling if price reaches each wall: wall supply x this token's measured share of supply sold
+ * within 4h of a break-even touch, valued at the wall's lower edge. An estimate from history, with its CI.
+ */
+function sellPressure(d: Distribution, share: SupplySold) {
+  if (share.touch === null) return null;
+  return {
+    share: share.touch,
+    shareCi: share.ci,
+    baseline: share.under,
+    periodHours: PERIOD_MS / 3_600_000,
+    walls: d.walls.map((w) => ({
+      lo: w.lo,
+      hi: w.hi,
+      usd: w.supply * share.touch! * w.lo,
+      usdCi: share.ci ? ([w.supply * share.ci[0] * w.lo, w.supply * share.ci[1] * w.lo] as [number, number]) : null,
+    })),
+  };
+}
+
