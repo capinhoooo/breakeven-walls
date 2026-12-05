@@ -226,3 +226,76 @@ async function findFirstTradeWindow(mint: string, firstPoolSec: number): Promise
   return start;
 }
 
+export type BackfillResult = { state: 'done' | 'capped' | 'paused' | 'failed'; windows: number; calls: number; trades: number; error?: string };
+
+/**
+ * Walk 30-day windows from firstPoolAt (or the last checkpoint) to now.
+ * Checkpoints after each window so a crash or credit pause resumes cleanly.
+ */
+export async function backfillToken(mint: string, opts: { maxCalls?: number } = {}): Promise<BackfillResult> {
+  // The pre-queue estimate can undershoot (busy launch month, quiet today), so on-demand jobs carry a hard budget.
+  const budget: CallBudget | undefined = opts.maxCalls !== undefined ? { left: opts.maxCalls } : undefined;
+  let windows = 0;
+  let calls = 0;
+  let inserted = 0;
+  try {
+    await prismaQuery.token.update({ where: { mint }, data: { backfillState: 'running', backfillError: null } });
+    let token = await prismaQuery.token.findUniqueOrThrow({ where: { mint } });
+    if (!token.firstPoolAt) {
+      await syncTokenMeta(mint);
+      token = await prismaQuery.token.findUniqueOrThrow({ where: { mint } });
+    }
+    if (!token.firstPoolAt) throw new Error('No pools found for this token');
+
+    const nowSec = Math.floor(Date.now() / 1000) - 120; // `to` may not exceed server time
+    let from = token.backfilledTo
+      ? Math.floor(token.backfilledTo.getTime() / 1000)
+      : await findFirstTradeWindow(mint, Math.floor(token.firstPoolAt.getTime() / 1000));
+    calls += 1;
+    let total = token.tradeCount;
+
+    while (from <= nowSec) {
+      const usage = await getKeyUsage();
+      if (usage.api_key_remaining < CREDIT_FLOOR) {
+        await prismaQuery.token.update({ where: { mint }, data: { backfillState: 'queued', backfillError: 'Paused at credit floor' } });
+        return { state: 'paused', windows, calls, trades: inserted };
+      }
+      const to = Math.min(from + WINDOW - 1, nowSec);
+      const { fills, calls: c } = await fetchWindow(mint, from, to, budget);
+      calls += c + 1;
+      windows++;
+      // Postgres caps one statement at 65,535 bind parameters; 2,000 rows x 8 columns stays well under.
+      for (let i = 0; i < fills.length; i += INSERT_CHUNK) {
+        const res = await prismaQuery.trade.createMany({
+          data: fills.slice(i, i + INSERT_CHUNK).map((f) => ({ mint, ...f })),
+          skipDuplicates: true,
+        });
+        inserted += res.count;
+        total += res.count;
+      }
+      const checkpoint = new Date((to + 1) * 1000);
+      await prismaQuery.token.update({ where: { mint }, data: { backfilledTo: checkpoint, tradeCount: total } });
+      from = to + 1;
+
+      // Capped means history is missing: only when windows remain. An incremental run that reached now is complete
+      // however large the token is (re-capping complete tokens dropped 6 from the study on 2026-12-10).
+      if (total >= MAX_TRADES_PER_TOKEN && from <= nowSec) {
+        await prismaQuery.token.update({ where: { mint }, data: { backfillState: 'capped' } });
+        return { state: 'capped', windows, calls, trades: inserted };
+      }
+    }
+    await prismaQuery.token.update({ where: { mint }, data: { backfillState: 'done' } });
+    return { state: 'done', windows, calls, trades: inserted };
+  } catch (err) {
+    if (err instanceof BudgetExceeded) {
+      await prismaQuery.token.update({ where: { mint }, data: { backfillState: 'capped', backfillError: err.message } }).catch(() => undefined);
+      return { state: 'capped', windows, calls: calls + (opts.maxCalls ?? 0), trades: inserted, error: err.message };
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    await prismaQuery.token
+      .update({ where: { mint }, data: { backfillState: 'failed', backfillError: message.slice(0, 500) } })
+      .catch(() => undefined);
+    return { state: 'failed', windows, calls, trades: inserted, error: message };
+  }
+}
+
