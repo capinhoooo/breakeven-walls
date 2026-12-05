@@ -54,3 +54,24 @@ export function applyTrade(p: Position, t: TradeLite): void {
   }
 }
 
+/** Trades must be sorted by time. */
+export function computePositions(trades: TradeLite[]): Map<string, Position> {
+  const map = new Map<string, Position>();
+  for (const t of trades) {
+    let p = map.get(t.wallet);
+    if (!p) map.set(t.wallet, (p = newPosition()));
+    applyTrade(p, t);
+  }
+  return map;
+}
+
+export const basis = (p: Position): number | null => (p.qty > 0 ? p.cost / p.qty : null);
+
+export interface DayBar {
+  day: number; // period index since epoch
+  high: number;
+  low: number;
+  close: number;
+  traded: boolean;
+}
+
