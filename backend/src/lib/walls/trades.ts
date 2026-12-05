@@ -205,3 +205,24 @@ export async function syncTokenMeta(mint: string): Promise<void> {
   }
 }
 
+/**
+ * The token's own pump.fun bonding curve is not in its pool list (verified on CATE 2026-12-08:
+ * curve trades exist with pool_dex "pump-fun" before the first listed pool). Step back in 7-day
+ * windows until one is empty. 30-day probes before a token existed returned HTTP 408 repeatedly.
+ */
+const PROBE = 7 * DAY;
+async function findFirstTradeWindow(mint: string, firstPoolSec: number): Promise<number> {
+  let start = firstPoolSec;
+  for (let i = 0; i < 26; i++) {
+    try {
+      const { body } = await tokenTradesRange(mint, start - PROBE, start - 1, null, 2);
+      if (!body.data.length) return start;
+    } catch (err) {
+      // A window too heavy to answer in time certainly has trades: keep stepping back.
+      if (!isTimeout(err)) throw err;
+    }
+    start -= PROBE;
+  }
+  return start;
+}
+
