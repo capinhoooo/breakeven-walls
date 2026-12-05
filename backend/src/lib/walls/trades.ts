@@ -299,3 +299,16 @@ export async function backfillToken(mint: string, opts: { maxCalls?: number } = 
   }
 }
 
+/** Rough lifetime-trade and credit estimate from 24h pool activity, shown before queuing a reconstruction. */
+export async function estimateBackfill(mint: string): Promise<{ ageDays: number; estTrades: number; estCredits: number } | null> {
+  const { body } = await tokenPools(mint, 1);
+  const pools = body.data;
+  if (!pools.length) return null;
+  const created = pools.map((p) => p.attributes.pool_created_at).filter(Boolean).map((s) => Date.parse(s!));
+  const ageDays = Math.max(1, (Date.now() - Math.min(...created)) / (DAY * 1000));
+  const tx24 = pools.reduce((s, p) => s + (p.attributes.transactions.h24?.buys ?? 0) + (p.attributes.transactions.h24?.sells ?? 0), 0);
+  // Early days are usually busier than today; 1.5x is a deliberate overestimate.
+  const estTrades = Math.round(tx24 * ageDays * 1.5);
+  const windowsN = Math.ceil(ageDays / 30);
+  return { ageDays: Math.round(ageDays), estTrades, estCredits: Math.ceil(estTrades / 300) + windowsN * 2 };
+}
