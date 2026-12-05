@@ -279,3 +279,26 @@ export function measureStrength(trades: TradeLite[]): StrengthResult {
   };
 }
 
+/** Supply-weighted sell share with a period-resampled CI (deterministic seed, so snapshots stay reproducible). */
+function supplyShare(periods: Map<number, { th: number; ts: number; uh: number; us: number }>): SupplySold {
+  const rows = [...periods.values()].filter((r) => r.th > 0);
+  let th = 0, ts = 0, uh = 0, us = 0;
+  for (const r of periods.values()) (th += r.th), (ts += r.ts), (uh += r.uh), (us += r.us);
+  const touch = th > 0 ? ts / th : null;
+  const under = uh > 0 ? us / uh : null;
+  if (rows.length < 20 || touch === null) return { touch, under, ci: null, periods: rows.length };
+  const rand = mulberry32(rows.length * 104729 + 17);
+  const stats: number[] = [];
+  for (let it = 0; it < BOOT_ITERS; it++) {
+    let h = 0, sd = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[Math.floor(rand() * rows.length)]!;
+      h += r.th;
+      sd += r.ts;
+    }
+    if (h > 0) stats.push(sd / h);
+  }
+  stats.sort((a, b) => a - b);
+  return { touch, under, ci: [stats[Math.floor(stats.length * 0.025)]!, stats[Math.floor(stats.length * 0.975) - 1]!], periods: rows.length };
+}
+
