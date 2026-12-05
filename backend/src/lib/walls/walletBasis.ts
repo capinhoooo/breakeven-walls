@@ -23,3 +23,21 @@ export interface WalletBasis {
   sources: { path: string; sha256: string }[];
 }
 
+const CACHE_MS = 5 * 60_000;
+const cache = new Map<string, { at: number; value: Promise<WalletBasis> }>();
+
+/**
+ * "You are here", cached briefly: the blink verify step and its card image ask for the same wallet.
+ * opts.walletTrades enables the per-wallet trade history lookup; only signature-verified callers set it.
+ */
+export function walletBasis(address: string, mint: string, opts: { walletTrades?: boolean } = {}): Promise<WalletBasis> {
+  const key = `${address}:${mint}:${opts.walletTrades ? 1 : 0}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const value = computeWalletBasis(address, mint, !!opts.walletTrades);
+  cache.set(key, { at: Date.now(), value });
+  value.catch(() => cache.delete(key));
+  if (cache.size > 2_000) cache.delete(cache.keys().next().value!);
+  return value;
+}
+
