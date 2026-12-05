@@ -302,3 +302,45 @@ function supplyShare(periods: Map<number, { th: number; ts: number; uh: number; 
   return { touch, under, ci: [stats[Math.floor(stats.length * 0.025)]!, stats[Math.floor(stats.length * 0.975) - 1]!], periods: rows.length };
 }
 
+/** Resample wallets with replacement, recompute the MH ratio, take the 2.5 and 97.5 percentiles. */
+function bootstrapCI(walletRows: Map<string, number[]>, nDays: number): [number, number] | null {
+  const rows = [...walletRows.values()];
+  const n = rows.length;
+  if (n < 2) return null;
+  const rand = mulberry32(n * 7919 + nDays);
+  const t = new Float64Array(nDays), ts = new Float64Array(nDays), u = new Float64Array(nDays), us = new Float64Array(nDays);
+  const weights = new Uint32Array(n);
+  const stats: number[] = [];
+
+  for (let it = 0; it < BOOT_ITERS; it++) {
+    weights.fill(0);
+    for (let i = 0; i < n; i++) weights[Math.floor(rand() * n)]!++;
+    t.fill(0); ts.fill(0); u.fill(0); us.fill(0);
+    for (let w = 0; w < n; w++) {
+      const k = weights[w]!;
+      if (!k) continue;
+      const r = rows[w]!;
+      for (let i = 0; i < r.length; i += 3) {
+        const d = r[i]!;
+        if (r[i + 1]) {
+          t[d]! += k;
+          if (r[i + 2]) ts[d]! += k;
+        } else {
+          u[d]! += k;
+          if (r[i + 2]) us[d]! += k;
+        }
+      }
+    }
+    let num = 0, den = 0;
+    for (let d = 0; d < nDays; d++) {
+      const tot = t[d]! + u[d]!;
+      if (!t[d] || !u[d]) continue;
+      num += (ts[d]! * u[d]!) / tot;
+      den += (us[d]! * t[d]!) / tot;
+    }
+    if (den > 0) stats.push(num / den);
+  }
+  if (stats.length < BOOT_ITERS * 0.9) return null;
+  stats.sort((a, b) => a - b);
+  return [stats[Math.floor(stats.length * 0.025)]!, stats[Math.floor(stats.length * 0.975) - 1]!];
+}
