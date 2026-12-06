@@ -163,3 +163,44 @@ function considerCase(
   if (list.length > MAX_CASES * 3) list.length = MAX_CASES * 3;
 }
 
+function finishCases(list: Candidate[], bars: { day: number; close: number }[], trades: TradeLite[]): CaseFile[] {
+  const picked = list.slice(0, MAX_CASES);
+  if (!picked.length) return [];
+  const iso = (bar: number) => new Date(bars[bar]!.day * PERIOD_MS).toISOString();
+  const sold = picked.map(() => new Map<string, number>());
+  const touchDays = new Map<number, number[]>();
+  picked.forEach((c, k) => touchDays.set(bars[c.j]!.day, [...(touchDays.get(bars[c.j]!.day) ?? []), k]));
+  for (const t of trades) {
+    if (t.qty >= 0) continue;
+    const ks = touchDays.get(Math.floor(t.ts.getTime() / PERIOD_MS));
+    if (!ks) continue;
+    for (const k of ks) if (picked[k]!.members.has(t.wallet)) sold[k]!.set(t.wallet, (sold[k]!.get(t.wallet) ?? 0) - t.qty);
+  }
+  return picked.map((c, k) => {
+    let tokensSold = 0;
+    let sellers = 0;
+    for (const [w, q] of sold[k]!) {
+      const held = c.members.get(w)!;
+      tokensSold += Math.min(q, held);
+      if (q >= 0.05 * held) sellers++;
+    }
+    const after = bars[Math.min(bars.length - 1, c.j + BARS_PER_DAY)];
+    const from = Math.max(0, c.j - PATH_BEFORE);
+    return {
+      seenAt: iso(c.i),
+      touchedAt: iso(c.j),
+      lo: c.wall.lo,
+      hi: c.wall.hi,
+      supply: c.wall.supply,
+      pctFloat: c.wall.pctFloat,
+      holders: c.members.size,
+      sellers,
+      tokensSold,
+      usdSold: tokensSold * c.wall.lo,
+      soldShare: c.wall.supply ? tokensSold / c.wall.supply : 0,
+      outcome: c.outcome,
+      change24h: c.j + BARS_PER_DAY < bars.length && after ? after.close / c.wall.lo - 1 : null,
+      path: bars.slice(from, Math.min(bars.length, c.j + PATH_AFTER + 1)).map((b) => ({ t: new Date(b.day * PERIOD_MS).toISOString(), c: b.close })),
+    };
+  });
+}
