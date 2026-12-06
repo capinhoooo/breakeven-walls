@@ -26,3 +26,27 @@ export function reportMessage(week: string, payload: unknown, attestation: strin
   return lines.join('\n');
 }
 
+/** Posts a week's report to Telegram once. Returns the message id, or null when skipped. */
+export async function postWeeklyReport(week: string): Promise<number | null> {
+  if (!ALERTS_ACTIVE) return null;
+  if (!WEEK.test(week)) throw new Error(`Invalid report week: ${week}`);
+  const where = { mint: REPORT_SUBJECT, kind: 'report', key: week };
+  if (await prismaQuery.alertLog.findFirst({ where, select: { id: true } })) return null;
+
+  const report = await prismaQuery.report.findUnique({ where: { week } });
+  if (!report) throw new Error(`Report ${week} not found`);
+  const text = reportMessage(week, report.payload, report.attestation);
+  if (!text) throw new Error(`Report ${week} has no summary`);
+
+  // Claim first so a crash after delivery cannot cause a repost.
+  const claim = await prismaQuery.alertLog.create({ data: { ...where, channel: 'telegram', payload: { sha256: report.sha256, attestation: report.attestation } } });
+  try {
+    const messageId = await sendMessage(text);
+    await prismaQuery.alertLog.update({ where: { id: claim.id }, data: { messageId: String(messageId) } });
+    console.log(JSON.stringify({ level: 'info', msg: 'report: posted to telegram', week, messageId }));
+    return messageId;
+  } catch (err) {
+    await prismaQuery.alertLog.delete({ where: { id: claim.id } }).catch(() => undefined);
+    throw err;
+  }
+}
