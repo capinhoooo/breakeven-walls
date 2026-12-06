@@ -277,3 +277,19 @@ export async function buildWeeklyReport(now = new Date()) {
   });
 }
 
+export async function attestReport(week: string) {
+  const r = await prismaQuery.report.findUniqueOrThrow({ where: { week } });
+  if (r.attestation) return r;
+  const inputs = (r.payload as { inputs?: unknown[] }).inputs ?? [];
+  const res = await publishAttestation({
+    subject: week,
+    kind: 'report',
+    method: 'walls-report-v1',
+    day: Math.floor(r.createdAt.getTime() / 1000),
+    // Reports reuse the snapshot schema; coverage_bps carries the number of tokens covered.
+    coverageBps: Math.min(10_000, inputs.length),
+    sha256: r.sha256,
+  });
+  if (!res) return r;
+  return prismaQuery.report.update({ where: { week }, data: { attestation: res.attestation, attestTx: res.signature } });
+}
