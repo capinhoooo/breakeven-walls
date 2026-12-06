@@ -69,3 +69,65 @@ interface CardData {
   asOf: Date | null;
 }
 
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+/** Strictly reads a stored snapshot payload; returns null if any field the card shows is missing or malformed. */
+function readPayload(payload: unknown): CardData | null {
+  const p = obj(payload);
+  const d = obj(p?.distribution);
+  if (!p || !d) return null;
+  const mode = p.mode;
+  if (mode !== 'full' && mode !== 'sampled') return null;
+  const { price, float, coverage, underwater, inProfit } = d;
+  if (!fin(price) || !fin(float) || !fin(coverage) || !fin(underwater) || !fin(inProfit)) return null;
+  if (!Array.isArray(d.buckets) || !Array.isArray(d.walls)) return null;
+
+  const buckets: Bucket[] = [];
+  for (const raw of d.buckets) {
+    const b = obj(raw);
+    if (!b || !fin(b.lo) || !fin(b.hi) || !fin(b.underwater) || !fin(b.inProfit) || b.lo <= 0 || b.hi <= b.lo) return null;
+    buckets.push({ lo: b.lo, hi: b.hi, underwater: b.underwater, inProfit: b.inProfit });
+  }
+  const walls: Wall[] = [];
+  for (const raw of d.walls) {
+    const w = obj(raw);
+    if (!w || !fin(w.lo) || !fin(w.hi) || !fin(w.pctFloat) || !fin(w.distancePct)) return null;
+    walls.push({ lo: w.lo, hi: w.hi, pctFloat: w.pctFloat, distancePct: w.distancePct });
+  }
+
+  // Strength exists only in full mode; anything short of a measured ratio with a CI is not shown.
+  let strength: Strength | null = null;
+  const s = obj(p.strength);
+  if (mode === 'full' && s?.enough === true && fin(s.ratio) && Array.isArray(s.ci) && fin(s.ci[0]) && fin(s.ci[1])) {
+    strength = { ratio: s.ratio, ci: [s.ci[0], s.ci[1]] };
+  }
+
+  let pressure: Pressure | null = null;
+  const sp = obj(p.sellPressure);
+  if (mode === 'full' && sp && fin(sp.share) && Array.isArray(sp.walls)) {
+    const usdByLo = new Map<number, number>();
+    for (const raw of sp.walls) {
+      const w = obj(raw);
+      if (w && fin(w.lo) && fin(w.usd) && w.usd >= 0) usdByLo.set(w.lo, w.usd);
+    }
+    pressure = { share: sp.share, baseline: fin(sp.baseline) ? sp.baseline : null, usdByLo };
+  }
+
+  const at = typeof p.generatedAt === 'string' ? new Date(p.generatedAt) : null;
+  return {
+    mode,
+    price,
+    float,
+    coverage,
+    underwater,
+    inProfit,
+    buckets,
+    walls,
+    strength,
+    pressure,
+    asOf: at && !Number.isNaN(at.getTime()) ? at : null,
+  };
+}
+
