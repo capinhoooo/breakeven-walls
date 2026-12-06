@@ -215,3 +215,90 @@ function buildClaim(d: CardData): Claim {
   return { headline: 'All covered supply is in profit', detail: 'No underwater holders above the current price.', note: strengthNote, wall: null };
 }
 
+interface El {
+  type: string;
+  key: null;
+  props: { style?: Record<string, string | number>; children?: (El | string)[] | El | string };
+}
+type Kid = El | string | null | false | undefined;
+
+const h = (type: string, style: Record<string, string | number>, ...kids: Kid[]): El => {
+  const children = kids.filter((k): k is El | string => k !== null && k !== false && k !== undefined);
+  return { type, key: null, props: { style: { display: 'flex', boxSizing: 'border-box', ...style }, children } };
+};
+
+const ROWS = 40;
+const CHART_H = 380;
+const BAR_W = 330;
+
+function chart(d: CardData, wall: Wall | null, you: CardYou | null): El {
+  const g = Math.max(1, Math.ceil(d.buckets.length / ROWS));
+  const rows: Bucket[] = [];
+  for (let i = 0; i < d.buckets.length; i += g) {
+    const part = d.buckets.slice(i, i + g);
+    rows.push({
+      lo: part[0]!.lo,
+      hi: part[part.length - 1]!.hi,
+      underwater: part.reduce((s, b) => s + b.underwater, 0),
+      inProfit: part.reduce((s, b) => s + b.inProfit, 0),
+    });
+  }
+  rows.reverse();
+  const top = Math.log(rows[0]!.hi);
+  const bot = Math.log(rows[rows.length - 1]!.lo);
+  const yOf = (p: number) => Math.min(CHART_H, Math.max(0, ((top - Math.log(p)) / (top - bot)) * CHART_H));
+  const max = Math.max(...rows.map((r) => r.underwater + r.inProfit), Number.MIN_VALUE);
+  const rowH = CHART_H / rows.length;
+  const hollow = d.mode === 'sampled';
+
+  const seg = (v: number, color: string): El | null => {
+    if (v <= 0) return null;
+    const w = Math.max(hollow ? 4 : 2, (v / max) * BAR_W);
+    return h('div', {
+      width: w,
+      height: '100%',
+      ...(hollow ? { border: `2px solid ${color}`, backgroundColor: 'rgba(0,0,0,0)' } : { backgroundColor: color }),
+    });
+  };
+
+  const bars = rows.map((r) =>
+    h('div', { height: rowH, alignItems: 'center' }, h('div', { height: Math.max(2, rowH - 3), borderRadius: 2, overflow: 'hidden' }, seg(r.inProfit, C.green), seg(r.underwater, C.red)))
+  );
+
+  const priceY = yOf(d.price);
+  const labels: { y: number; text: string; color: string; bold: boolean }[] = [];
+  labels.push({ y: priceY, text: `${fmtPrice(d.price)} now`, color: C.text, bold: true });
+  let band: El | null = null;
+  if (wall) {
+    const y1 = yOf(wall.hi);
+    const y2 = yOf(wall.lo);
+    band = h('div', { position: 'absolute', left: 0, top: y1, width: BAR_W + 10, height: Math.max(4, y2 - y1), backgroundColor: C.wallBand, borderTop: `1px dashed ${C.red}` });
+    let wy = (y1 + y2) / 2;
+    if (Math.abs(wy - priceY) < 26) wy = priceY - 26;
+    labels.push({ y: wy, text: `Wall ${fmtPct(wall.pctFloat)}%`, color: C.red, bold: true });
+  }
+  let youLine: El | null = null;
+  if (you) {
+    const yy = yOf(you.basis);
+    youLine = h('div', { position: 'absolute', left: 0, top: yy - 1.5, width: BAR_W + 10, height: 3, backgroundColor: C.you });
+    let ly = yy;
+    while (labels.some((l) => Math.abs(l.y - ly) < 24)) ly += ly < CHART_H / 2 ? 24 : -24;
+    labels.push({ y: ly, text: `You ${fmtPrice(you.basis)}`, color: C.you, bold: true });
+  }
+  for (const [y, p] of [[0, rows[0]!.hi], [CHART_H, rows[rows.length - 1]!.lo]] as const) {
+    if (labels.every((l) => Math.abs(l.y - y) > 24)) labels.push({ y, text: fmtPrice(p), color: C.dim, bold: false });
+  }
+
+  return h(
+    'div',
+    { position: 'relative', width: BAR_W + 150, height: CHART_H },
+    band,
+    h('div', { flexDirection: 'column', width: BAR_W, height: CHART_H }, ...bars),
+    h('div', { position: 'absolute', left: 0, top: priceY - 1, width: BAR_W + 10, height: 2, backgroundColor: C.text, opacity: 0.85 }),
+    youLine,
+    ...labels.map((l) =>
+      h('div', { position: 'absolute', left: BAR_W + 18, top: Math.min(CHART_H - 12, Math.max(-12, l.y - 12)), height: 24, alignItems: 'center', fontSize: 19, fontWeight: l.bold ? 600 : 400, color: l.color }, l.text)
+    )
+  );
+}
+
