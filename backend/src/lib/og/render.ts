@@ -322,3 +322,23 @@ const header = (token: CardToken): El => {
   );
 };
 
+const frame = (...kids: Kid[]): El =>
+  h('div', { width: CARD_W, height: CARD_H, flexDirection: 'column', backgroundColor: C.bg, padding: '44px 56px 36px', fontFamily: 'Inter', color: C.text }, ...kids);
+
+function neutralTree(token: CardToken, message: string): El {
+  return frame(
+    header(token),
+    h('div', { flexGrow: 1, flexDirection: 'column', justifyContent: 'center' }, h('div', { fontSize: 56, fontWeight: 700, color: C.muted }, message)),
+    footer(null)
+  );
+}
+
+const chip = (color: string | null, label: string, value: string): El =>
+  h(
+    'div',
+    { alignItems: 'center', gap: 10, fontSize: 22, color: C.muted },
+    color ? h('div', { width: 12, height: 12, borderRadius: 6, backgroundColor: color }) : null,
+    label,
+    h('div', { color: C.text, fontWeight: 600 }, value)
+  );
+
