@@ -212,3 +212,32 @@ async function publishOnce(
   return { attestation, signature, cluster: SAS_CLUSTER };
 }
 
+const jsonSafe = (v: unknown): unknown =>
+  typeof v === 'bigint' ? v.toString() : Array.isArray(v) ? v.map(jsonSafe) : v;
+
+/** Public read of any SAS attestation, decoded with its schema. bigints are returned as strings. */
+export async function readAttestation(addr: string) {
+  if (!isAddress(addr)) throw new Error(`Invalid attestation address: ${addr}`);
+  const att = await fetchAttestation(sasRpc, addr);
+  const schema = await fetchSchema(sasRpc, att.data.schema);
+  const decoded = deserializeAttestationData<Record<string, unknown>>(schema.data, att.data.data);
+  const signer = await getAttester();
+  const ours = signer ? await getSasAddresses(signer.address) : null;
+  // Credentials we have published: attestations from a rotated attester key still count as ours.
+  const known = new Set([...SAS_KNOWN_CREDENTIALS, ...(ours ? [ours.credential] : [])]);
+  return {
+    address: att.address,
+    cluster: SAS_CLUSTER,
+    credential: att.data.credential,
+    schema: att.data.schema,
+    schemaName: schema.data.name,
+    schemaVersion: schema.data.version,
+    signer: att.data.signer,
+    nonce: att.data.nonce,
+    expiry: att.data.expiry.toString(),
+    // null only when there is nothing to compare against
+    issuedByUs: known.size ? known.has(att.data.credential) && schema.data.name === SCHEMA_NAME : null,
+    data: Object.fromEntries(Object.entries(decoded).map(([k, v]) => [k, jsonSafe(v)])),
+    rawBase64: getBase64Decoder().decode(att.data.data),
+  };
+}
