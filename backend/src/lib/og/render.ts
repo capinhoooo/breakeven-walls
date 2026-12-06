@@ -387,3 +387,26 @@ function dataTree(token: CardToken, d: CardData, you: CardYou | null): El {
   );
 }
 
+let fontsP: Promise<{ name: string; data: Buffer; weight: 400 | 600 | 700; style: 'normal' }[]> | null = null;
+const loadFonts = () =>
+  (fontsP ??= Promise.all(
+    ([['Inter-Regular.ttf', 400], ['Inter-SemiBold.ttf', 600], ['Inter-Bold.ttf', 700]] as const).map(async ([file, weight]) => ({
+      name: 'Inter',
+      data: await readFile(new URL(`../../../assets/fonts/${file}`, import.meta.url)),
+      weight,
+      style: 'normal' as const,
+    }))
+  ).catch((e) => {
+    fontsP = null;
+    throw e;
+  }));
+
+let wasmP: Promise<void> | null = null;
+const ensureWasm = () =>
+  (wasmP ??= readFile(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))
+    .then((buf) => initWasm(buf))
+    .catch((e) => {
+      wasmP = null;
+      throw e;
+    }));
+
