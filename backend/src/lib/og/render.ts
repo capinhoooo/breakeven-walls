@@ -410,3 +410,25 @@ const ensureWasm = () =>
       throw e;
     }));
 
+async function toPng(tree: El): Promise<Buffer> {
+  const [fonts] = await Promise.all([loadFonts(), ensureWasm()]);
+  const svg = await satori(tree, { width: CARD_W, height: CARD_H, fonts });
+  const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: CARD_W } });
+  const img = resvg.render();
+  try {
+    return Buffer.from(img.asPng());
+  } finally {
+    img.free();
+    resvg.free();
+  }
+}
+
+/** Renders a 1200x630 PNG card from a stored snapshot payload. Pure: no DB access. */
+function youClaim(d: CardData, you: CardYou, base: Claim): Claim {
+  const diff = (you.basis / d.price - 1) * 100;
+  const headline =
+    Math.abs(diff) < 1 ? 'You are at break-even' : diff > 0 ? `You are ${fmtPct(diff)}% underwater` : `You are ${fmtPct(-diff / (1 + diff / 100))}% in profit`;
+  const detail = `Your break-even is ${fmtPrice(you.basis)}.${you.deeperPct !== null ? ` ${fmtPct(you.deeperPct)}% of covered supply sits above yours.` : ''}`;
+  return { headline, detail, note: base.headline, wall: base.wall };
+}
+
