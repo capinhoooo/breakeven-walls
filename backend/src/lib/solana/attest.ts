@@ -86,3 +86,36 @@ export function getAttester(): Promise<KeyPairSigner | null> {
   return attesterPromise;
 }
 
+/** Credential and schema PDAs for a given authority. */
+export async function getSasAddresses(authority: Address): Promise<{ credential: Address; schema: Address }> {
+  const [credential] = await findCredentialPda({ authority, name: CREDENTIAL_NAME });
+  const [schema] = await findSchemaPda({ credential, name: SCHEMA_NAME, version: SCHEMA_VERSION });
+  return { credential, schema };
+}
+
+/** Nonce is the sha256 itself as an address, so anyone holding the payload can derive the attestation PDA. */
+export const nonceFromSha256 = (sha256: string): Address => {
+  if (!SHA256_HEX.test(sha256)) throw new Error('sha256 must be 64 lowercase hex chars');
+  return getAddressDecoder().decode(getBase16Encoder().encode(sha256));
+};
+
+const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc: sasRpc, rpcSubscriptions: sasRpcSubscriptions });
+const estimateLimits = estimateResourceLimitsFactory({ rpc: sasRpc });
+
+/** Sends instructions as one v0 transaction paid by the attester; CU limit is simulated plus 20%. */
+export async function sendSasInstructions(payer: KeyPairSigner, instructions: Instruction[]): Promise<string> {
+  const { value: latestBlockhash } = await sasRpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
+  const message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayerSigner(payer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+    (m) => appendTransactionMessageInstructions(instructions, m),
+  );
+  const { computeUnitLimit } = await estimateLimits(message, { commitment: 'confirmed' });
+  const limited = setTransactionMessageComputeUnitLimit(Math.max(CU_FLOOR, Math.ceil(computeUnitLimit * 1.2)), message);
+  const signed = await signTransactionMessageWithSigners(limited);
+  assertIsTransactionWithBlockhashLifetime(signed);
+  await sendAndConfirm(signed, { commitment: 'confirmed' });
+  return getSignatureFromTransaction(signed);
+}
+
