@@ -342,3 +342,48 @@ const chip = (color: string | null, label: string, value: string): El =>
     h('div', { color: C.text, fontWeight: 600 }, value)
   );
 
+function dataTree(token: CardToken, d: CardData, you: CardYou | null): El {
+  const claim = you ? youClaim(d, you, buildClaim(d)) : buildClaim(d);
+  const pct = (v: number) => `${fmtPct(d.float > 0 ? (v / d.float) * 100 : 0)}%`;
+  const cov = `${fmtPct(d.coverage * 100)}% of float`;
+  const coverage = d.mode === 'full' ? `Full reconstruction, covers ${cov}` : `Top-wallet sample, covers ${cov}`;
+  const marker = h('div', {
+    width: 16,
+    height: 16,
+    borderRadius: 3,
+    ...(d.mode === 'full' ? { backgroundColor: C.muted } : { border: `2px solid ${C.muted}` }),
+  });
+
+  return frame(
+    header(token),
+    h(
+      'div',
+      { flexGrow: 1, justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, paddingBottom: 20 },
+      h(
+        'div',
+        { flexDirection: 'column', width: 600, height: CHART_H + 30, justifyContent: 'space-between' },
+        h(
+          'div',
+          { flexDirection: 'column', gap: 18 },
+          h('div', { fontSize: 52, fontWeight: 700, lineHeight: 1.12, letterSpacing: -1, color: C.text }, claim.headline),
+          claim.detail ? h('div', { fontSize: 23, lineHeight: 1.35, color: C.muted }, claim.detail) : null,
+          claim.note ? h('div', { fontSize: 19, lineHeight: 1.35, color: C.dim }, claim.note) : null
+        ),
+        h(
+          'div',
+          { flexDirection: 'column', gap: 16 },
+          h('div', { gap: 28 }, chip(C.red, 'Underwater', pct(d.underwater)), chip(C.green, 'In profit', pct(d.inProfit))),
+          h('div', { alignItems: 'center', gap: 12, fontSize: 22, fontWeight: 600, color: C.text }, marker, coverage)
+        )
+      ),
+      h(
+        'div',
+        { flexDirection: 'column', gap: 12 },
+        h('div', { fontSize: 18, color: C.dim }, d.mode === 'full' ? 'Supply by cost basis' : 'Top-wallet supply by average buy price'),
+        chart(d, claim.wall, you)
+      )
+    ),
+    footer(d.asOf)
+  );
+}
+
