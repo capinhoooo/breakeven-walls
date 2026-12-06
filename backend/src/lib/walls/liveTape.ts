@@ -26,3 +26,22 @@ export interface TapeEvent {
   at: string;
 }
 
+export interface TapeStats {
+  since: string;
+  buys: number;
+  sells: number;
+  breakevenExits: number;
+  breakevenExitQty: number;
+  trackedSells: number;
+}
+
+interface MintTape {
+  positions: Map<string, Position>;
+  recent: TapeEvent[];
+  stats: TapeStats;
+  seen: Set<string>;
+}
+
+const tapes = new Map<string, MintTape>();
+export const tapeBus = new EventEmitter().setMaxListeners(0);
+
