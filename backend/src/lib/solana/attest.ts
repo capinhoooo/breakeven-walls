@@ -65,3 +65,24 @@ export type AttestationInput = {
   sha256: string;
 };
 
+let attesterPromise: Promise<KeyPairSigner | null> | null = null;
+let schemaCache: Schema | null = null;
+
+/** Attester signer from ATTESTER_SECRET_KEY (64-byte JSON array), or null when unset. */
+export function getAttester(): Promise<KeyPairSigner | null> {
+  attesterPromise ??= (async () => {
+    if (!ATTESTER_SECRET_KEY) return null;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(ATTESTER_SECRET_KEY);
+    } catch {
+      throw new Error('ATTESTER_SECRET_KEY is not valid JSON');
+    }
+    const valid =
+      Array.isArray(parsed) && parsed.length === 64 && parsed.every((b) => Number.isInteger(b) && b >= 0 && b <= 255);
+    if (!valid) throw new Error('ATTESTER_SECRET_KEY must be a JSON array of 64 bytes');
+    return createKeyPairSignerFromBytes(new Uint8Array(parsed as number[]));
+  })();
+  return attesterPromise;
+}
+
