@@ -61,3 +61,31 @@ async function call(method: 'sendMessage' | 'sendPhoto', body: () => FormData): 
   throw new TelegramError(`Telegram ${method} still rate limited after retry`, 429);
 }
 
+/** Sends an HTML message to the configured chat. Returns the message_id. */
+export function sendMessage(html: string): Promise<number> {
+  const n = visibleLength(html);
+  if (n < 1 || n > MAX_TEXT) return Promise.reject(new TelegramError(`Message length ${n} outside 1..${MAX_TEXT}`, 0));
+  return call('sendMessage', () => {
+    const f = new FormData();
+    f.append('chat_id', TELEGRAM_CHAT_ID!);
+    f.append('text', html);
+    f.append('parse_mode', 'HTML');
+    return f;
+  });
+}
+
+/** Uploads a PNG with an HTML caption to the configured chat. Returns the message_id. */
+export function sendPhoto(png: Uint8Array, caption: string): Promise<number> {
+  const n = visibleLength(caption);
+  if (n > MAX_CAPTION) return Promise.reject(new TelegramError(`Caption length ${n} exceeds ${MAX_CAPTION}`, 0));
+  if (!png.byteLength || png.byteLength > MAX_PHOTO_BYTES) return Promise.reject(new TelegramError(`Photo size ${png.byteLength} B outside limits`, 0));
+  const blob = new Blob([new Uint8Array(png)], { type: 'image/png' });
+  return call('sendPhoto', () => {
+    const f = new FormData();
+    f.append('chat_id', TELEGRAM_CHAT_ID!);
+    f.append('photo', blob, 'walls.png');
+    f.append('caption', caption);
+    f.append('parse_mode', 'HTML');
+    return f;
+  });
+}
