@@ -149,3 +149,69 @@ const fmtDate = (d: Date): string => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()
 const distPhrase = (d: number): string =>
   d < 1 ? 'just above price' : d < 100 ? `${Math.round(d)}% above price` : `at ${(1 + d / 100).toFixed(1)}x today's price`;
 
+// Inter has no emoji or CJK glyphs; drop them rather than render tofu.
+const cleanText = (s: string | null, max: number): string => {
+  const t = (s ?? '')
+    .replace(/[\p{Extended_Pictographic}\p{Cc}\p{Cf}]/gu, '')
+    .replace(/[^\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}\p{Zs}\p{S}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}...` : t;
+};
+
+interface Claim {
+  headline: string;
+  detail: string | null;
+  note: string | null;
+  wall: Wall | null;
+}
+
+function buildClaim(d: CardData): Claim {
+  const pctUnder = d.float > 0 ? (d.underwater / d.float) * 100 : 0;
+  const wall = d.walls.length ? d.walls.reduce((a, b) => (b.distancePct < a.distancePct ? b : a)) : null;
+
+  let wallLine: string | null = null;
+  if (wall) {
+    const where = distPhrase(wall.distancePct);
+    wallLine =
+      d.mode === 'full'
+        ? `${fmtPct(wall.pctFloat)}% of float is waiting to break even ${where}`
+        : `Top wallets holding ${fmtPct(wall.pctFloat)}% of float bought ${where}`;
+  }
+
+  // Lead with the wall and the selling it implies; the raw sell-rate ratio overstates break-even (it includes
+  // the general "closer to even, sell more" effect), so it is never the headline.
+  const pr = d.pressure;
+  if (wallLine && wall && pr) {
+    const usd = pr.usdByLo.get(wall.lo);
+    const base = pr.baseline !== null ? `, vs ${fmtPct(pr.baseline * 100)}% just below` : '';
+    return {
+      headline: wallLine,
+      detail: usd !== undefined && usd >= 1 ? `If price gets there, about $${fmtUsd(usd)} is likely to sell within 4 hours.` : null,
+      note: `Holders here sold ${fmtPct(pr.share * 100)}% of their tokens within 4h of breaking even${base}.`,
+      wall,
+    };
+  }
+
+  const s = d.strength;
+  const ci = s ? `95% CI ${fmtRatio(s.ci[0])} to ${fmtRatio(s.ci[1])}` : '';
+  if (s && s.ci[1] < 1) {
+    return {
+      headline: 'Holders sold less at break-even, not more',
+      detail: wallLine ? `${wallLine}.` : null,
+      note: `${fmtRatio(s.ratio)}x the sell rate of periods just underwater, ${ci}.`,
+      wall,
+    };
+  }
+
+  const strengthNote = s ? (s.ci[0] > 1 ? `Holders sold ${fmtRatio(s.ratio)}x as often at break-even as just below (${ci}).` : `No clear break-even selling yet (${fmtRatio(s.ratio)}x, ${ci}).`) : null;
+  if (wallLine && wall) {
+    const band = `${d.mode === 'full' ? 'Break-even' : 'Average buy price'} ${fmtPrice(wall.lo)} to ${fmtPrice(wall.hi)}.`;
+    return { headline: wallLine, detail: band, note: strengthNote, wall };
+  }
+  if (pctUnder > 0) {
+    return { headline: 'No break-even wall above price', detail: `${fmtPct(pctUnder)}% of float is underwater, spread thin across prices.`, note: strengthNote, wall: null };
+  }
+  return { headline: 'All covered supply is in profit', detail: 'No underwater holders above the current price.', note: strengthNote, wall: null };
+}
+
