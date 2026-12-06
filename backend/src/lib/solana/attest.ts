@@ -156,3 +156,59 @@ export async function ensureSasSetup(): Promise<{ authority: Address; credential
   return { authority: signer.address, credential, schema, created };
 }
 
+async function getOurSchema(schema: Address): Promise<Schema> {
+  schemaCache ??= (await fetchSchema(sasRpc, schema)).data;
+  return schemaCache;
+}
+
+/**
+ * Writes one attestation for a payload hash. Returns null when no attester key is configured.
+ * Retried as a whole: if a send landed but confirmation hit a 429, the existence check returns it.
+ */
+export const publishAttestation = (input: AttestationInput) => withRpcRetry('publishAttestation', () => publishOnce(input));
+
+async function publishOnce(
+  input: AttestationInput,
+): Promise<{ attestation: string; signature: string; cluster: string } | null> {
+  const signer = await getAttester();
+  if (!signer) return null;
+  if (!input.subject || !input.method) throw new Error('subject and method are required');
+  if (!Number.isSafeInteger(input.day)) throw new Error('day must be unix seconds');
+  if (!Number.isInteger(input.coverageBps) || input.coverageBps < 0 || input.coverageBps > 10_000) {
+    throw new Error('coverageBps must be an integer in [0, 10000]');
+  }
+
+  const nonce = nonceFromSha256(input.sha256);
+  const { credential, schema } = await getSasAddresses(signer.address);
+  const [attestation] = await findAttestationPda({ credential, schema, nonce });
+
+  // Same hash means same payload: return the existing attestation and its creation tx.
+  if ((await fetchMaybeAttestation(sasRpc, attestation)).exists) {
+    const sigs = await sasRpc.getSignaturesForAddress(attestation, { limit: 1000, commitment: 'confirmed' }).send();
+    const first = sigs.at(-1);
+    if (!first) throw new Error(`Attestation ${attestation} exists but has no signatures`);
+    return { attestation, signature: first.signature, cluster: SAS_CLUSTER };
+  }
+
+  const data = serializeAttestationData(await getOurSchema(schema), {
+    subject: input.subject,
+    kind: input.kind,
+    method: input.method,
+    day: BigInt(input.day),
+    coverage_bps: input.coverageBps,
+    sha256: input.sha256,
+  });
+  const ix = getCreateAttestationInstruction({
+    payer: signer,
+    authority: signer,
+    credential,
+    schema,
+    attestation,
+    nonce,
+    data,
+    expiry: 0,
+  });
+  const signature = await sendSasInstructions(signer, [ix]);
+  return { attestation, signature, cluster: SAS_CLUSTER };
+}
+
