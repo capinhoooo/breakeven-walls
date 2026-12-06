@@ -22,3 +22,50 @@ const C = {
   wallBand: 'rgba(239, 123, 95, 0.14)',
 };
 
+/** A connected wallet's own basis, drawn as a "you" line. */
+export interface CardYou {
+  basis: number;
+  deeperPct: number | null;
+}
+
+export interface CardToken {
+  mint: string;
+  symbol: string | null;
+  name: string | null;
+}
+
+interface Bucket {
+  lo: number;
+  hi: number;
+  underwater: number;
+  inProfit: number;
+}
+interface Wall {
+  lo: number;
+  hi: number;
+  pctFloat: number;
+  distancePct: number;
+}
+interface Strength {
+  ratio: number;
+  ci: [number, number];
+}
+interface Pressure {
+  share: number; // share of held supply sold within 4h of a break-even touch
+  baseline: number | null; // same, holders just below break-even
+  usdByLo: Map<number, number>;
+}
+interface CardData {
+  mode: 'full' | 'sampled';
+  price: number;
+  float: number;
+  coverage: number;
+  underwater: number;
+  inProfit: number;
+  buckets: Bucket[];
+  walls: Wall[];
+  strength: Strength | null;
+  pressure: Pressure | null;
+  asOf: Date | null;
+}
+
