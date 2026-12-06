@@ -48,3 +48,26 @@ export interface CaseFile {
   path: { t: string; c: number }[]; // closes around the touch, for a replay chart
 }
 
+const MAX_CASES = 3;
+const PATH_BEFORE = 3 * BARS_PER_DAY;
+const PATH_AFTER = 3 * BARS_PER_DAY;
+
+export function touchIndex(bars: { high: number }[], from: number, level: number): number | null {
+  for (let j = from + 1; j < Math.min(bars.length, from + 1 + HORIZON_BARS); j++) if (bars[j]!.high >= level) return j;
+  return null;
+}
+
+const empty = (): Record<LevelOutcome, number> => ({ untouched: 0, rejected: 0, broken: 0, stalled: 0 });
+
+export function outcomeAt(bars: { high: number; close: number }[], from: number, level: number): LevelOutcome {
+  for (let j = from + 1; j < Math.min(bars.length, from + 1 + HORIZON_BARS); j++) {
+    if (bars[j]!.high < level) continue;
+    for (let k = j; k < Math.min(bars.length, j + RESOLVE_BARS); k++) {
+      if (bars[k]!.close >= level * BREAK) return 'broken';
+      if (bars[k]!.close <= level * REJECT) return 'rejected';
+    }
+    return 'stalled';
+  }
+  return 'untouched';
+}
+
