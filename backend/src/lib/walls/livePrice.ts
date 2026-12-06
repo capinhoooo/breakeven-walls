@@ -31,3 +31,15 @@ export async function livePrices(mints: string[]): Promise<Map<string, LivePrice
   return out;
 }
 
+interface Band {
+  lo: number;
+  hi: number;
+}
+
+/** Walls still above a price, with distance from it to each wall's lower edge (0 when price is inside the wall). */
+export function wallsAbove<W extends Band>(walls: W[], price: number): (W & { distancePct: number })[] {
+  return walls
+    .filter((w) => w.hi > price)
+    .map((w) => ({ ...w, distancePct: Math.max(0, ((w.lo - price) / price) * 100) }))
+    .sort((a, b) => a.distancePct - b.distancePct);
+}
