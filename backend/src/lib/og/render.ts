@@ -302,3 +302,23 @@ function chart(d: CardData, wall: Wall | null, you: CardYou | null): El {
   );
 }
 
+const footer = (asOf: Date | null): El =>
+  h(
+    'div',
+    { justifyContent: 'space-between', alignItems: 'flex-end', borderTop: `1px solid ${C.line}`, paddingTop: 18, fontSize: 18, color: C.muted },
+    h('div', { flexDirection: 'column', gap: 4 }, h('div', {}, 'On-chain data provided by GeckoTerminal'), h('div', {}, 'Walls and scores computed by Break-Even Walls')),
+    asOf ? h('div', {}, `Snapshot ${fmtDate(asOf)}`) : null
+  );
+
+const header = (token: CardToken): El => {
+  const symbol = cleanText(token.symbol, 14);
+  const name = cleanText(token.name, 34);
+  const title = symbol || name || `${token.mint.slice(0, 4)}...${token.mint.slice(-4)}`;
+  return h(
+    'div',
+    { justifyContent: 'space-between', alignItems: 'center' },
+    h('div', { alignItems: 'baseline', gap: 16 }, h('div', { fontSize: 40, fontWeight: 700, color: C.text }, symbol ? `$${title}` : title), name && symbol ? h('div', { fontSize: 26, color: C.muted }, name) : null),
+    h('div', { fontSize: 18, fontWeight: 600, letterSpacing: 3, color: C.dim }, 'BREAK-EVEN WALLS')
+  );
+};
+
