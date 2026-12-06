@@ -432,3 +432,30 @@ function youClaim(d: CardData, you: CardYou, base: Claim): Claim {
   return { headline, detail, note: base.headline, wall: base.wall };
 }
 
+export function renderCard(payload: unknown, token: CardToken, you: CardYou | null = null): Promise<Buffer> {
+  if (payload === null || payload === undefined) return toPng(neutralTree(token, 'No walls computed yet'));
+  const d = readPayload(payload);
+  if (!d) {
+    console.warn(JSON.stringify({ level: 'warn', msg: 'og: malformed snapshot payload', mint: token.mint }));
+    return toPng(neutralTree(token, 'No walls computed yet'));
+  }
+  if (!d.buckets.length || !(d.price > 0)) return toPng(neutralTree(token, 'No cost-basis data yet'));
+  return toPng(dataTree(token, d, you && you.basis > 0 && Number.isFinite(you.basis) ? you : null));
+}
+
+/** Loads token and latest snapshot; returns null when the mint is unknown. */
+export async function loadCardInput(mint: string) {
+  const [token, snap] = await Promise.all([
+    prismaQuery.token.findUnique({ where: { mint }, select: { mint: true, symbol: true, name: true } }),
+    latestSnapshot(mint),
+  ]);
+  if (!token) return null;
+  return { token, snap };
+}
+
+/** Renders the share card for a mint from its latest snapshot. Returns null for unknown mints. */
+export async function renderTokenCard(mint: string): Promise<Buffer | null> {
+  const input = await loadCardInput(mint);
+  if (!input) return null;
+  return renderCard(input.snap?.payload ?? null, input.token);
+}
