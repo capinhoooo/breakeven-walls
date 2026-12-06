@@ -131,3 +131,21 @@ function readPayload(payload: unknown): CardData | null {
   };
 }
 
+const fmtPct = (x: number): string => (x >= 10 ? String(Math.round(x)) : x >= 1 ? x.toFixed(1).replace(/\.0$/, '') : x > 0 ? x.toFixed(1) : '0');
+const fmtRatio = (r: number): string => (r >= 10 ? String(Math.round(r)) : r.toFixed(1));
+const fmtUsd = (v: number): string => (v < 1000 ? String(Math.round(v)) : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
+
+export function fmtPrice(p: number): string {
+  if (p >= 1000) return `$${Math.round(p).toLocaleString('en-US')}`;
+  if (p >= 1) return `$${p.toFixed(2)}`;
+  // Three significant digits for sub-dollar long-tail prices.
+  const decimals = Math.min(14, Math.max(2, Math.ceil(-Math.log10(p)) + 2));
+  return `$${p.toFixed(decimals)}`;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDate = (d: Date): string => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+
+const distPhrase = (d: number): string =>
+  d < 1 ? 'just above price' : d < 100 ? `${Math.round(d)}% above price` : `at ${(1 + d / 100).toFixed(1)}x today's price`;
+
