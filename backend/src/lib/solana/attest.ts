@@ -119,3 +119,40 @@ export async function sendSasInstructions(payer: KeyPairSigner, instructions: In
   return getSignatureFromTransaction(signed);
 }
 
+/** Creates the credential and schema if missing. Idempotent. */
+export async function ensureSasSetup(): Promise<{ authority: Address; credential: Address; schema: Address; created: string[] }> {
+  const signer = await getAttester();
+  if (!signer) throw new Error('ATTESTER_SECRET_KEY is not set');
+  const { credential, schema } = await getSasAddresses(signer.address);
+  const created: string[] = [];
+
+  if (!(await fetchMaybeCredential(sasRpc, credential)).exists) {
+    const ix = getCreateCredentialInstruction({
+      payer: signer,
+      credential,
+      authority: signer,
+      name: CREDENTIAL_NAME,
+      signers: [signer.address],
+    });
+    created.push(`credential ${await sendSasInstructions(signer, [ix])}`);
+  }
+
+  const existing = await fetchMaybeSchema(sasRpc, schema);
+  if (!existing.exists) {
+    const ix = getCreateSchemaInstruction({
+      payer: signer,
+      authority: signer,
+      credential,
+      schema,
+      name: SCHEMA_NAME,
+      description: SCHEMA_DESCRIPTION,
+      layout: SCHEMA_LAYOUT,
+      fieldNames: SCHEMA_FIELDS,
+    });
+    created.push(`schema ${await sendSasInstructions(signer, [ix])}`);
+  } else if (existing.data.fieldNames.join(',') !== SCHEMA_FIELDS.join(',')) {
+    throw new Error(`Schema ${schema} exists with different fields: ${existing.data.fieldNames.join(',')}`);
+  }
+  return { authority: signer.address, credential, schema, created };
+}
+
