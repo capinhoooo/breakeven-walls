@@ -175,3 +175,105 @@ export function pooledStudy(rows: { mint: string; symbol: string | null; s: Stre
   };
 }
 
+export async function buildWeeklyReport(now = new Date()) {
+  const week = isoWeek(now);
+  const tokens = await prismaQuery.token.findMany({ where: { curated: true }, select: { mint: true, symbol: true, launchpad: true, backfillState: true } });
+
+  const rows: { mint: string; symbol: string | null; launchpad: string | null; backfillState: string; snapId: string; sha256: string; p: FullPayload; prev: FullPayload | null }[] = [];
+  for (const t of tokens) {
+    const snap = await prismaQuery.snapshot.findFirst({ where: { mint: t.mint, method: 'avg-v1' }, orderBy: { day: 'desc' } });
+    if (!snap) continue;
+    const prev = await prismaQuery.snapshot.findFirst({
+      where: { mint: t.mint, method: 'avg-v1', day: { lte: new Date(snap.day.getTime() - 6 * 86_400_000) } },
+      orderBy: { day: 'desc' },
+    });
+    rows.push({ ...t, snapId: snap.id, sha256: snap.sha256, p: snap.payload as unknown as FullPayload, prev: (prev?.payload as unknown as FullPayload) ?? null });
+  }
+  if (!rows.length) throw new Error('No full snapshots to report on');
+
+  const study = pooledStudy(rows.map((r) => ({ mint: r.mint, symbol: r.symbol, s: r.p.strength, validation: r.p.validation ?? null, wallTest: r.p.wallTest ?? null, truncated: r.backfillState === 'capped' })));
+
+  // Biggest walls within 30% above price.
+  const nearWalls = rows
+    .flatMap((r) => r.p.distribution.walls.filter((w) => w.distancePct <= 30).map((w) => ({ mint: r.mint, symbol: r.symbol, ...w })))
+    .sort((a, b) => b.pctFloat - a.pctFloat)
+    .slice(0, 10);
+
+  // Walls from last week's snapshot that price has since moved through.
+  const cleared = rows.flatMap((r) =>
+    (r.prev?.distribution.walls ?? [])
+      .filter((w) => r.p.distribution.price > w.hi)
+      .map((w) => ({ mint: r.mint, symbol: r.symbol, lo: w.lo, hi: w.hi, pctFloat: w.pctFloat, priceNow: r.p.distribution.price }))
+  );
+
+  const underwaterShare = (d: Distribution) => (d.underwater + d.inProfit > 0 ? d.underwater / (d.underwater + d.inProfit) : null);
+  const cohorts = new Map<string, { tokens: number; underwater: number[]; strength: number[] }>();
+  for (const r of rows) {
+    const k = r.launchpad ?? 'unknown';
+    const c = cohorts.get(k) ?? { tokens: 0, underwater: [], strength: [] };
+    c.tokens++;
+    const u = underwaterShare(r.p.distribution);
+    if (u !== null) c.underwater.push(u);
+    if (r.p.strength.enough && r.p.strength.ratio !== null) c.strength.push(r.p.strength.ratio);
+    cohorts.set(k, c);
+  }
+  const launchpads = [...cohorts.entries()]
+    .map(([dex, c]) => ({ dex, tokens: c.tokens, medianUnderwaterPct: median(c.underwater) !== null ? median(c.underwater)! * 100 : null, medianStrength: median(c.strength) }))
+    .sort((a, b) => b.tokens - a.tokens);
+
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+  const launches = await prismaQuery.launchEvent.groupBy({ by: ['type'], where: { at: { gte: weekAgo } }, _count: true });
+
+  const fmt = (x: number | null | undefined, d = 1) => (x === null || x === undefined ? 'n/a' : x.toFixed(d));
+  const pct = (x: number | null | undefined) => (x === null || x === undefined ? 'n/a' : `${Math.round((x - 1) * 100)}%`);
+  const ci = (c: [number, number] | null) => (c ? ` (95% CI ${pct(c[0])} to ${pct(c[1])})` : '');
+  const j = study.jumpAtBreakEven;
+  const e = study.excessOverPlacebo;
+  // Lead with whichever break-even-specific measure is significant; say so when its CI spans zero.
+  const sig = (c: [number, number] | null) => !!c && c[0] > 1;
+  const excessLine =
+    e.ratio !== null
+      ? `Across ${study.tokens} Solana tokens, crossing a holder's break-even triggers ${pct(e.ratio)} more selling than crossing a fake level 20% lower${ci(e.ci)}${sig(e.ci) ? '' : ', not yet significant'}; ${e.tokensAbove1} of ${study.tokens} tokens point the same way.`
+      : 'Not enough break-even touches yet to measure the effect.';
+  const jumpLine =
+    j.ratio !== null
+      ? `The sell rate in the 1% just above break-even is ${pct(j.ratio)} higher than in the 1% just below${ci(j.ci)}${sig(j.ci) ? '' : ', suggestive but not yet conclusive across tokens'}.`
+      : null;
+  const wt = study.wallTest;
+  const r1 = (x: number | null) => (x === null ? 'n/a' : `${Math.round(x * 100)}%`);
+  const wallLine =
+    wt.ratio !== null && wt.wall.resolved > 0
+      ? `Do walls stop price? In our backtest, price was rejected at ${r1(wt.wall.rate)} of the walls it reached versus ${r1(wt.thin.rate)} of thin levels on the same days (${fmt(wt.ratio, 2)}x${wt.ci ? `, 95% CI ${fmt(wt.ci[0], 2)} to ${fmt(wt.ci[1], 2)}` : ''})${wt.ci && wt.ci[0] > 1 ? '.' : wt.ci && wt.ci[1] < 1 ? ': walls were broken more often, not less.' : ': no measurable difference, so treat walls as where selling waits, not as a price ceiling.'}`
+      : null;
+  const bullets = [
+    excessLine,
+    ...(jumpLine ? [jumpLine] : []),
+    ...(wallLine ? [wallLine] : []),
+    `Raw comparison: wallets sold ${fmt(study.ratio, 2)}x as often in 4-hour periods that reached their break-even as in periods that stayed within 25% below${study.ci ? ` (95% CI ${fmt(study.ci[0], 2)} to ${fmt(study.ci[1], 2)})` : ''}; part of that is the general pull of being close to even.`,
+    nearWalls[0]
+      ? `Biggest wall near price: ${nearWalls[0].symbol ?? nearWalls[0].mint.slice(0, 6)}, ${fmt(nearWalls[0].pctFloat)}% of float ${nearWalls[0].distancePct < 0.5 ? 'starting right at the current price' : `waiting ${fmt(nearWalls[0].distancePct)}% above`}.`
+      : 'No large walls within 30% of price this week.',
+    // Without a week-old snapshot there is nothing to compare, so say nothing rather than "0".
+    ...(rows.some((r) => r.prev) ? [`${cleared.length} walls from last week were cleared by price.`] : []),
+  ];
+
+  const payload = {
+    version: 1,
+    week,
+    generatedAt: now.toISOString(),
+    summary: bullets,
+    study,
+    nearWalls,
+    cleared,
+    launchpads,
+    launches: Object.fromEntries(launches.map((l) => [l.type, l._count])),
+    inputs: rows.map((r) => ({ mint: r.mint, snapshotId: r.snapId, sha256: r.sha256 })),
+  };
+  const sha256 = sha256Hex(canonicalJson(payload));
+  return prismaQuery.report.upsert({
+    where: { week },
+    create: { week, payload: JSON.parse(canonicalJson(payload)), sha256 },
+    update: { payload: JSON.parse(canonicalJson(payload)), sha256, attestation: null, attestTx: null },
+  });
+}
+
