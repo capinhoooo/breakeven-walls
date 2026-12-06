@@ -19,3 +19,32 @@ const MAX_ABOVE = 1.5;
 const BREAK = 1.03;
 const REJECT = 0.95;
 
+export type LevelOutcome = 'untouched' | 'rejected' | 'broken' | 'stalled';
+
+export interface BacktestResult {
+  decisions: number;
+  wall: Record<LevelOutcome, number>;
+  thin: Record<LevelOutcome, number>;
+  /** Mantel-Haenszel parts for P(rejected | resolved touch), wall vs thin, stratified by decision. */
+  parts: MhParts;
+  /** The largest real wall touches, as the wall looked at the time (no look-ahead in which holders count). */
+  caseFiles: CaseFile[];
+}
+
+export interface CaseFile {
+  seenAt: string; // decision point when the wall was measured
+  touchedAt: string; // start of the 4h period price first reached it
+  lo: number;
+  hi: number;
+  supply: number;
+  pctFloat: number;
+  holders: number;
+  sellers: number; // wall holders who sold >= 5% of their position in the touch period
+  tokensSold: number;
+  usdSold: number; // tokens sold x wall lower edge
+  soldShare: number; // tokensSold / supply
+  outcome: LevelOutcome;
+  change24h: number | null; // close 24h after the touch vs the wall's lower edge
+  path: { t: string; c: number }[]; // closes around the touch, for a replay chart
+}
+
