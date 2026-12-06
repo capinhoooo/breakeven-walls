@@ -71,3 +71,68 @@ export function outcomeAt(bars: { high: number; close: number }[], from: number,
   return 'untouched';
 }
 
+export function backtestWalls(trades: TradeLite[]): BacktestResult {
+  const bars = dailyBars(trades, PERIOD_MS);
+  const res: BacktestResult = { decisions: 0, wall: empty(), thin: empty(), parts: { num: 0, den: 0 }, caseFiles: [] };
+  if (bars.length < WARMUP_BARS + BARS_PER_DAY) return res;
+
+  const positions = new Map<string, Position>();
+  const candidates_: Candidate[] = [];
+  let ti = 0;
+  const firstBar = bars[0]!.day;
+  for (let i = 0; i < bars.length - 1; i++) {
+    const end = (bars[i]!.day + 1) * PERIOD_MS;
+    while (ti < trades.length && trades[ti]!.ts.getTime() < end) {
+      const t = trades[ti++]!;
+      let p = positions.get(t.wallet);
+      if (!p) positions.set(t.wallet, (p = newPosition()));
+      applyTrade(p, t);
+    }
+    if (i < WARMUP_BARS || (bars[i]!.day - firstBar) % BARS_PER_DAY !== BARS_PER_DAY - 1) continue;
+
+    const price = bars[i]!.close;
+    const holders: HolderBasis[] = [];
+    let float = 0;
+    for (const [wallet, p] of positions) {
+      if (p.qty <= 0) continue;
+      holders.push({ wallet, balance: p.qty, basis: p.cost / p.qty, firstBuyAt: p.firstBuyAt });
+      float += p.qty;
+    }
+    if (!float) continue;
+    const dist = buildDistribution(holders, price, float);
+    const inRange = (x: number) => x >= price * MIN_ABOVE && x <= price * MAX_ABOVE;
+    const wallLevels = dist.walls.filter((w) => inRange(w.lo)).map((w) => w.lo);
+    const inWall = (x: number) => dist.walls.some((w) => x >= w.lo && x < w.hi);
+    const candidates = dist.buckets.filter((b) => inRange(b.lo) && !inWall(b.lo));
+    const med = [...candidates].map((b) => b.underwater).sort((x, y) => x - y)[candidates.length >> 1] ?? 0;
+    const thinLevels = candidates.filter((b) => b.underwater < med).map((b) => b.lo);
+    // Case files don't need a thin comparison level, so they are collected before that gate.
+    for (const L of wallLevels) {
+      const o = outcomeAt(bars, i, L);
+      if (o === 'untouched') continue;
+      considerCase(candidates_, { i, j: touchIndex(bars, i, L)!, wall: dist.walls.find((x) => x.lo === L)!, outcome: o, holders });
+    }
+    if (!wallLevels.length || !thinLevels.length) continue;
+    res.decisions++;
+
+    let a = 0, n1 = 0, b = 0, n2 = 0;
+    for (const L of wallLevels) {
+      const o = outcomeAt(bars, i, L);
+      res.wall[o]++;
+      if (o === 'rejected' || o === 'broken') (n1++, o === 'rejected' && a++);
+    }
+    for (const L of thinLevels) {
+      const o = outcomeAt(bars, i, L);
+      res.thin[o]++;
+      if (o === 'rejected' || o === 'broken') (n2++, o === 'rejected' && b++);
+    }
+    const N = n1 + n2;
+    if (n1 && n2) {
+      res.parts.num += (a * n2) / N;
+      res.parts.den += (b * n1) / N;
+    }
+  }
+  res.caseFiles = finishCases(candidates_, bars, trades);
+  return res;
+}
+
