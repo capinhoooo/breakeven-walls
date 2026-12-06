@@ -136,3 +136,30 @@ export function backtestWalls(trades: TradeLite[]): BacktestResult {
   return res;
 }
 
+interface Candidate {
+  i: number;
+  j: number;
+  wall: { lo: number; hi: number; supply: number; pctFloat: number };
+  outcome: LevelOutcome;
+  usd: number;
+  members: Map<string, number>; // wallet -> qty held at the decision point
+}
+
+// Keeps the largest touches by wall value; one per touch period, so a wall seen on several days counts once.
+function considerCase(
+  list: Candidate[],
+  c: { i: number; j: number; wall: Candidate['wall']; outcome: LevelOutcome; holders: HolderBasis[] }
+): void {
+  const usd = c.wall.supply * c.wall.lo;
+  const same = list.findIndex((x) => x.j === c.j || Math.abs(x.j - c.j) < BARS_PER_DAY && x.wall.lo === c.wall.lo);
+  if (same >= 0 && list[same]!.usd >= usd) return;
+  if (same < 0 && list.length >= MAX_CASES * 3 && usd <= list[list.length - 1]!.usd) return;
+  const members = new Map<string, number>();
+  for (const h of c.holders) if (h.basis !== null && h.basis >= c.wall.lo && h.basis < c.wall.hi) members.set(h.wallet, h.balance);
+  const entry: Candidate = { i: c.i, j: c.j, wall: c.wall, outcome: c.outcome, usd, members };
+  if (same >= 0) list[same] = entry;
+  else list.push(entry);
+  list.sort((x, y) => y.usd - x.usd);
+  if (list.length > MAX_CASES * 3) list.length = MAX_CASES * 3;
+}
+
