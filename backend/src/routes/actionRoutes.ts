@@ -38,3 +38,24 @@ interface SignMessageData {
   chainId?: string;
 }
 
+type MintParams = { Params: { mint: string } };
+type VerifyBody = { account?: unknown; signature?: unknown; data?: unknown; state?: unknown };
+
+const apiDomain = new URL(PUBLIC_API_URL).host;
+
+const send = (reply: FastifyReply, code: number, body: unknown) =>
+  reply.code(code).header('X-Action-Version', ACTION_VERSION).header('X-Blockchain-Ids', MAINNET).send(body);
+
+// Action errors use ActionError { message }, not the API envelope, so blink clients can show them.
+const fail = (reply: FastifyReply, code: number, message: string) => send(reply, code, { message });
+
+/** Text both sides sign, per the spec's createSignMessageText template. */
+export function signMessageText(d: SignMessageData): string {
+  const fields = [...(d.chainId ? [`Chain ID: ${d.chainId}`] : []), `Nonce: ${d.nonce}`, `Issued At: ${d.issuedAt}`];
+  return `${d.domain} wants you to sign a message with your account:\n${d.address}\n\n${d.statement}\n\n${fields.join('\n')}`;
+}
+
+// The MAC binds the request to this server and this mint, so no nonce store is needed.
+const mac = (mint: string, d: SignMessageData) =>
+  createHmac('sha256', JWT_SECRET).update(`walls-action|${mint}|${signMessageText(d)}`).digest('base64url');
+
