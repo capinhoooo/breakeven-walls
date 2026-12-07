@@ -117,3 +117,29 @@ export function alertCaption(token: CardToken, alert: WallAlert, pressure: SnapV
   return lines.join('\n');
 }
 
+/** Claims the dedupe slot, sends card + caption, records the message id. Returns null when deduped. */
+export async function deliverAlert(token: CardToken, snap: Snap, alert: WallAlert, pressure: SnapView['pressure']): Promise<number | null> {
+  const where = { mint: token.mint, kind: alert.kind, key: alert.key };
+  const dup = await prismaQuery.alertLog.findFirst({ where: { ...where, createdAt: { gte: new Date(Date.now() - DEDUPE_MS) } }, select: { id: true } });
+  if (dup) return null;
+
+  const caption = alertCaption(token, alert, pressure);
+  // Claim before sending so a crash after delivery cannot cause a repost.
+  const claim = await prismaQuery.alertLog.create({
+    data: { ...where, channel: 'telegram', payload: { price: alert.price, distancePct: alert.distancePct, wall: { ...alert.wall }, snapshotId: snap.id } },
+  });
+  try {
+    const png = await renderCard(snap.payload, token).catch((err) => {
+      console.error(JSON.stringify({ level: 'error', msg: 'alerts: card render failed, sending text only', mint: token.mint, err: String(err) }));
+      return null;
+    });
+    const messageId = png ? await sendPhoto(png, caption) : await sendMessage(caption);
+    await prismaQuery.alertLog.update({ where: { id: claim.id }, data: { messageId: String(messageId) } });
+    return messageId;
+  } catch (err) {
+    // Release the claim so the next run retries.
+    await prismaQuery.alertLog.delete({ where: { id: claim.id } }).catch(() => undefined);
+    throw err;
+  }
+}
+
