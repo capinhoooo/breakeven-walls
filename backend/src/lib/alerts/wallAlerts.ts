@@ -41,3 +41,26 @@ const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 const rec = (v: unknown): Record<string, unknown> | null =>
   v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 
+/** Strict read of an avg-v1 payload; malformed walls are dropped, a malformed payload returns null. */
+export function readSnapshot(payload: unknown): SnapView | null {
+  const p = rec(payload);
+  const d = rec(p?.distribution);
+  if (!p || !d || !Array.isArray(d.walls)) return null;
+  const walls: AlertWall[] = [];
+  for (const raw of d.walls) {
+    const w = rec(raw);
+    if (!w || !fin(w.lo) || !fin(w.hi) || !fin(w.pctFloat) || !fin(w.wallets) || w.lo <= 0 || w.hi <= w.lo) continue;
+    walls.push({ lo: w.lo, hi: w.hi, pctFloat: w.pctFloat, wallets: w.wallets, medianAgeDays: fin(w.medianAgeDays) ? w.medianAgeDays : null });
+  }
+  const sp = rec(p.sellPressure);
+  let pressure: Map<number, number> | null = null;
+  if (sp && Array.isArray(sp.walls)) {
+    pressure = new Map();
+    for (const raw of sp.walls) {
+      const w = rec(raw);
+      if (w && fin(w.lo) && fin(w.usd) && w.usd >= 0) pressure.set(w.lo, w.usd);
+    }
+  }
+  return { walls, pressure };
+}
+
