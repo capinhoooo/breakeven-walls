@@ -59,3 +59,27 @@ export function signMessageText(d: SignMessageData): string {
 const mac = (mint: string, d: SignMessageData) =>
   createHmac('sha256', JWT_SECRET).update(`walls-action|${mint}|${signMessageText(d)}`).digest('base64url');
 
+const macOk = (expected: string, got: string): boolean => {
+  const a = Buffer.from(expected);
+  const b = Buffer.from(got);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const parseData = (raw: unknown): SignMessageData | null => {
+  let v = raw;
+  if (typeof v === 'string') {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return null;
+    }
+  }
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const str = (k: string) => (typeof o[k] === 'string' && (o[k] as string).length <= 512 ? (o[k] as string) : null);
+  const [domain, address, statement, nonce, issuedAt] = ['domain', 'address', 'statement', 'nonce', 'issuedAt'].map(str);
+  if (!domain || !address || !statement || !nonce || !issuedAt) return null;
+  const chainId = o.chainId === undefined ? undefined : str('chainId') ?? undefined;
+  return { domain, address, statement, nonce, issuedAt, chainId };
+};
+
