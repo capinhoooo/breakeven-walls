@@ -17,3 +17,24 @@ const MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const SIGN_TTL_MS = 10 * 60_000;
 const STATEMENT = 'Show my break-even on this token\'s walls. This signature costs nothing and approves no transaction.';
 
+// From @solana/actions ACTIONS_CORS_HEADERS_MIDDLEWARE: origin * only on Action routes and actions.json.
+const ACTIONS_CORS = {
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Content-Encoding', 'Accept-Encoding', 'X-Accept-Action-Version', 'X-Accept-Blockchain-Ids'],
+  exposedHeaders: ['X-Action-Version', 'X-Blockchain-Ids'],
+};
+// Action bodies are tiny; a small limit also bounds the base58 decoder's quadratic cost.
+const routeConfig = (max: number) => ({ bodyLimit: 4096, config: { cors: ACTIONS_CORS, rateLimit: { max, timeWindow: '1 minute' } } });
+// A base58 Ed25519 signature is 87 or 88 characters.
+const MAX_SIG_LEN = 88;
+
+interface SignMessageData {
+  domain: string;
+  address: string;
+  statement: string;
+  nonce: string;
+  issuedAt: string;
+  chainId?: string;
+}
+
