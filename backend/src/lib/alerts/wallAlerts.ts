@@ -84,3 +84,36 @@ export function findAlerts(view: SnapView, price: number, snapshotId: string): W
   return [...breaks.map((w) => makeAlert('wall_break', w, price, snapshotId)), ...approaches.map((w) => makeAlert('wall_approach', w, price, snapshotId))];
 }
 
+const pct = (x: number): string => x.toFixed(1);
+const compactUsd = (v: number): string => (v < 1000 ? String(Math.round(v)) : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const cleanSymbol = (s: string | null): string => (s ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 20);
+
+function wallDetail(w: AlertWall): string {
+  const parts = [plural(Math.round(w.wallets), 'wallet', 'wallets')];
+  if (w.medianAgeDays !== null) {
+    parts.push(w.medianAgeDays < 1 ? 'median under a day old' : `median ${plural(Math.round(w.medianAgeDays), 'day', 'days')} old`);
+  }
+  return parts.join(', ');
+}
+
+/** HTML caption for one alert. All dynamic text is escaped. */
+export function alertCaption(token: CardToken, alert: WallAlert, pressure: SnapView['pressure']): string {
+  const sym = cleanSymbol(token.symbol);
+  const name = sym ? `<b>$${escapeHtml(sym)}</b>` : `<b>${escapeHtml(`${token.mint.slice(0, 4)}...${token.mint.slice(-4)}`)}</b>`;
+  const w = alert.wall;
+  const band = `${fmtPrice(w.lo)} to ${fmtPrice(w.hi)}`;
+  const claim =
+    alert.kind === 'wall_approach'
+      ? `${name} is ${pct(alert.distancePct)}% below a wall holding ${pct(w.pctFloat)}% of float (${wallDetail(w)}).`
+      : `${name} broke through a wall that held ${pct(w.pctFloat)}% of float (${wallDetail(w)}) and now trades ${pct(alert.distancePct)}% above it.`;
+  const lines = [claim, `Price ${fmtPrice(alert.price)}, wall ${band}.`];
+  const usd = pressure?.get(w.lo);
+  if (alert.kind === 'wall_approach' && usd !== undefined && usd >= 1) {
+    lines.push(`If it gets there: about $${compactUsd(usd)} of holder supply is likely to sell within 4 hours, based on how this token's holders sold at break-even before.`);
+  }
+  const href = `${PUBLIC_WEB_URL}/token/${encodeURIComponent(token.mint)}`;
+  lines.push('', `<a href="${escapeHtml(href)}">See every wall</a>`, '', 'Walls computed by Break-Even Walls.', 'On-chain data provided by GeckoTerminal');
+  return lines.join('\n');
+}
+
