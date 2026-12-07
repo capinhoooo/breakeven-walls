@@ -21,3 +21,41 @@ declare module 'fastify' {
   }
 }
 
+export const authMiddleware = async (request: FastifyRequest, reply: FastifyReply): Promise<true | FastifyReply> => {
+  // Check if Authorization header exists
+  const authHeader = request.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return handleError(reply, 401, 'Missing or invalid authorization header', 'MISSING_AUTH_HEADER');
+  }
+
+  const token = authHeader.split(' ')[1];
+  if (!token) {
+    return handleError(reply, 401, 'Token not provided', 'TOKEN_MISSING');
+  }
+
+  let authData: JwtPayload | null = null;
+  try {
+    authData = jwt.verify(token, JWT_SECRET) as JwtPayload;
+  } catch (error) {
+    console.log(`Token verification failed with error ${error}.`);
+    return handleError(reply, 401, 'Invalid or expired token', 'INVALID_TOKEN', error as Error);
+  }
+
+  // Safety check: Ensure authData.userId exists and is valid
+  if (!authData || !authData.userId || authData.userId === undefined || authData.userId === null) {
+    return handleError(reply, 401, 'Invalid token payload - missing user ID', 'INVALID_TOKEN_PAYLOAD');
+  }
+
+  const user = await prismaQuery.user.findUnique({
+    where: {
+      id: authData.userId,
+    },
+  });
+
+  if (!user) {
+    return handleError(reply, 401, 'User not found', 'USER_NOT_FOUND');
+  }
+
+  request.user = user;
+  return true;
+};
