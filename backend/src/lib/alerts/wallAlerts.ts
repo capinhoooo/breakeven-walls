@@ -143,3 +143,39 @@ export async function deliverAlert(token: CardToken, snap: Snap, alert: WallAler
   }
 }
 
+/** One pass over curated tokens: at most one alert per token per run. */
+export async function checkWallAlerts(): Promise<{ tokens: number; priced: number; sent: number; failed: number }> {
+  if (!ALERTS_ACTIVE) return { tokens: 0, priced: 0, sent: 0, failed: 0 };
+  const tokens = await prismaQuery.token.findMany({ where: { curated: true }, select: { mint: true, symbol: true, name: true } });
+
+  const cutoff = Date.now() - MAX_SNAPSHOT_AGE_MS;
+  const ready: { token: CardToken; snap: Snap; view: SnapView }[] = [];
+  for (const token of tokens) {
+    const snap = await latestSnapshot(token.mint, 'avg-v1');
+    if (!snap || snap.day.getTime() < cutoff) continue;
+    const view = readSnapshot(snap.payload);
+    if (view?.walls.some((w) => w.pctFloat >= ALERT_MIN_WALL_PCT)) ready.push({ token, snap, view });
+  }
+  if (!ready.length) return { tokens: tokens.length, priced: 0, sent: 0, failed: 0 };
+
+  const prices = await tokenPrices(ready.map((r) => r.token.mint));
+  let sent = 0;
+  let failed = 0;
+  for (const { token, snap, view } of ready) {
+    const price = prices.get(token.mint);
+    if (price === undefined) continue;
+    for (const alert of findAlerts(view, price, snap.id)) {
+      try {
+        const id = await deliverAlert(token, snap, alert, view.pressure);
+        if (id === null) continue;
+        sent++;
+        console.log(JSON.stringify({ level: 'info', msg: 'alerts: sent', mint: token.mint, kind: alert.kind, key: alert.key, messageId: id }));
+      } catch (err) {
+        failed++;
+        console.error(JSON.stringify({ level: 'error', msg: 'alerts: delivery failed', mint: token.mint, kind: alert.kind, err: String(err) }));
+      }
+      break;
+    }
+  }
+  return { tokens: tokens.length, priced: prices.size, sent, failed };
+}
