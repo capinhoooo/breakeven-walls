@@ -64,3 +64,23 @@ export function readSnapshot(payload: unknown): SnapView | null {
   return { walls, pressure };
 }
 
+export const alertKey = (w: AlertWall, snapshotId: string): string => `${w.lo.toPrecision(4)}-${w.hi.toPrecision(4)}:${snapshotId}`;
+
+export const makeAlert = (kind: AlertKind, wall: AlertWall, price: number, snapshotId: string): WallAlert => ({
+  kind,
+  wall,
+  price,
+  distancePct: kind === 'wall_approach' ? ((wall.lo - price) / price) * 100 : ((price - wall.hi) / wall.hi) * 100,
+  key: alertKey(wall, snapshotId),
+});
+
+/** Alerts for a live price, highest priority first: breaks by wall size, then approaches by distance. */
+export function findAlerts(view: SnapView, price: number, snapshotId: string): WallAlert[] {
+  const walls = view.walls.filter((w) => w.pctFloat >= ALERT_MIN_WALL_PCT);
+  const breaks = walls.filter((w) => price > w.hi).sort((a, b) => b.pctFloat - a.pctFloat);
+  const approaches = walls
+    .filter((w) => price < w.lo && ((w.lo - price) / price) * 100 <= APPROACH_PCT)
+    .sort((a, b) => a.lo - b.lo);
+  return [...breaks.map((w) => makeAlert('wall_break', w, price, snapshotId)), ...approaches.map((w) => makeAlert('wall_approach', w, price, snapshotId))];
+}
+
