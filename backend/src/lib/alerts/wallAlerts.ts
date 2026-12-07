@@ -21,3 +21,23 @@ export interface AlertWall {
   medianAgeDays: number | null;
 }
 
+export interface SnapView {
+  walls: AlertWall[];
+  /** Expected dollars sold within 4h if price reaches a wall, keyed by the wall's lower edge. */
+  pressure: Map<number, number> | null;
+}
+
+export interface WallAlert {
+  kind: AlertKind;
+  wall: AlertWall;
+  price: number;
+  distancePct: number; // approach: rally needed to reach lo; break: how far price is above hi
+  key: string;
+}
+
+type Snap = NonNullable<Awaited<ReturnType<typeof latestSnapshot>>>;
+
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const rec = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
