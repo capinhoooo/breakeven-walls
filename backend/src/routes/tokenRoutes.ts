@@ -35,3 +35,22 @@ async function sampleHolder(mint: string): Promise<string | null> {
   return wallet;
 }
 
+// Trading activity on the token's busiest base-side pool. unique_traders (CoinGecko, Dec 2026) counts
+// distinct wallets per window; pools are not summed because one wallet can trade several.
+async function poolActivity(mint: string) {
+  try {
+    const res = await tokenPools(mint, 1);
+    const pool = res.body.data.find((p) => p.relationships.base_token.data.id === `solana_${mint}`);
+    if (!pool) return null;
+    const tx = pool.attributes.transactions;
+    const w = (k: string) => (tx[k] ? { traders: tx[k]!.unique_traders ?? null, buys: tx[k]!.buys, sells: tx[k]!.sells } : null);
+    return { pool: pool.attributes.address, h1: w('h1'), h24: w('h24'), source: { path: res.path, sha256: res.sha256 } };
+  } catch (err) {
+    // Activity is a side panel: the token page still loads without it.
+    console.warn(`[token] pool activity unavailable for ${mint}:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+const badMint = (reply: FastifyReply) => handleError(reply, 400, 'Invalid Solana mint address', 'INVALID_MINT');
+
