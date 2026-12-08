@@ -52,3 +52,27 @@ const onMessage = (m: CgStreamMessage): void => {
   if (ev) liveTapeStats.events++;
 };
 
+function pauseUntilTomorrow(): void {
+  paused = liveTapeStats.paused = true;
+  const ms = Date.parse(`${utcDay()}T00:00:00Z`) + 86_400_000 - Date.now() + 5_000;
+  console.warn(`[LiveTape] daily cap of ${LIVE_TAPE_MAX_MSGS_PER_DAY} messages reached, pausing for ${Math.round(ms / 60_000)} min`);
+  void stream?.stop();
+  stream = null;
+  resumeTimer = setTimeout(() => {
+    paused = liveTapeStats.paused = false;
+    void startLiveTapeWorker();
+  }, ms);
+}
+
+// Base side comes from the pool's base_token relationship: copycat tokens share symbols, so names are not proof.
+async function poolsFor(mint: string): Promise<string[]> {
+  const token = await prismaQuery.token.findUnique({ where: { mint }, select: { backfillState: true } });
+  if (token?.backfillState !== 'done') return [];
+  const { body } = await tokenPools(mint);
+  return body.data
+    .filter((p) => p.relationships.base_token.data.id === `solana_${mint}`)
+    .sort((a, b) => Number(b.attributes.reserve_in_usd ?? 0) - Number(a.attributes.reserve_in_usd ?? 0))
+    .slice(0, POOLS_PER_MINT)
+    .map((p) => p.attributes.address);
+}
+
