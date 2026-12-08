@@ -83,3 +83,40 @@ const flush = async (): Promise<void> => {
   }
 };
 
+// One token-info call per graduation (~1 credit each) for the logo and is_nsfw. Only recent events, a few per tick,
+// so a backlog after downtime can't burst. Docs: https://docs.coingecko.com/reference/token-info-contract-address.md
+const ENRICH_PER_TICK = 4;
+const ENRICH_WINDOW_MS = 2 * 3600_000;
+let isEnriching = false;
+const safeImage = (u: unknown): string | null => (typeof u === 'string' && /^https:\/\/[^\s"'<>]{1,500}$/.test(u) ? u : null);
+
+const enrich = async (): Promise<void> => {
+  if (isEnriching) return;
+  isEnriching = true;
+  try {
+    const rows = await prismaQuery.launchEvent.findMany({
+      where: { checkedAt: null, at: { gte: new Date(Date.now() - ENRICH_WINDOW_MS) } },
+      orderBy: { at: 'desc' },
+      take: ENRICH_PER_TICK,
+      select: { id: true, mint: true, at: true },
+    });
+    for (const r of rows) {
+      try {
+        const a = (await tokenInfo(r.mint)).body.data.attributes;
+        await prismaQuery.launchEvent.update({
+          where: { id: r.id },
+          data: { imageUrl: safeImage(a.image_url), nsfw: a.is_nsfw === true, checkedAt: new Date() },
+        });
+      } catch (err) {
+        // Not indexed yet: retry for 10 minutes. After that, or on other errors, mark checked without data (stays hidden live).
+        if (err instanceof CoinGeckoError && err.status === 404 && Date.now() - r.at.getTime() < 10 * 60_000) continue;
+        await prismaQuery.launchEvent.update({ where: { id: r.id }, data: { checkedAt: new Date() } });
+      }
+    }
+  } catch (error) {
+    console.error('[LaunchFeed] enrich failed:', error);
+  } finally {
+    isEnriching = false;
+  }
+};
+
