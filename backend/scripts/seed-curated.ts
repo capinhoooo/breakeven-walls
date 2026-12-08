@@ -22,3 +22,45 @@ const SKIP = new Set([
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
 ]);
 
+interface MegaPool {
+  attributes: { name: string; pool_created_at: string; reserve_in_usd: string };
+  relationships: { base_token: { data: { id: string } }; dex: { data: { id: string } } };
+}
+
+// Cohorts: mid-size pump.fun graduates (fit the trade cap), larger graduates, older long-tail tokens.
+const QUERIES: Record<string, string | number | undefined>[] = [
+  {
+    dexes: 'pumpswap', pool_created_hour_min: 14 * 24, pool_created_hour_max: 90 * 24,
+    reserve_in_usd_min: 20_000, reserve_in_usd_max: 400_000, h24_volume_usd_min: 20_000, h24_volume_usd_max: 600_000,
+    tx_count_min: 150, tx_count_max: 6_000, checks: undefined, // GT score filter leaves ~3 pools here
+  },
+  { dexes: 'pumpswap', pool_created_hour_min: 7 * 24, pool_created_hour_max: 120 * 24, reserve_in_usd_min: 25_000 },
+  { pool_created_hour_min: 30 * 24, pool_created_hour_max: 365 * 24, reserve_in_usd_min: 50_000 },
+];
+
+// Tokens already curated are skipped so a re-run only adds new ones.
+const have = new Set((await prismaQuery.token.findMany({ where: { curated: true }, select: { mint: true } })).map((t) => t.mint));
+// Dollar-pegged bases have no break-even walls worth showing.
+const STABLE_BASE = /^[A-Z]?USD[A-Z]?\b/i;
+const candidates = new Map<string, { pool: string; dex: string }>();
+for (const q of QUERIES) {
+  for (let page = 1; page <= 5 && candidates.size < COUNT * 3; page++) {
+    const { body } = await cgGet<{ data: MegaPool[] }>('/onchain/pools/megafilter', {
+      networks: 'solana',
+      checks: 'good_gt_score',
+      tx_count_min: 300,
+      tx_count_duration: '24h',
+      sort: 'h24_volume_usd_desc',
+      page,
+      ...q,
+    });
+    for (const p of body.data) {
+      const mint = p.relationships.base_token.data.id.replace(/^solana_/, '');
+      if (SKIP.has(mint) || have.has(mint) || candidates.has(mint) || STABLE_BASE.test(p.attributes.name)) continue;
+      candidates.set(mint, { pool: p.attributes.name, dex: p.relationships.dex.data.id });
+    }
+    if (body.data.length < 20) break;
+  }
+}
+console.log(`${candidates.size} candidate tokens`);
+
