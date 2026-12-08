@@ -39,3 +39,22 @@ await check('leaderboard', async () => {
   return `${data.length} tokens`;
 });
 
+await check('walls', async () => {
+  const { data } = await json(`/token/${mint}/walls?mode=full`);
+  assert(data.sha256 && data.distribution, 'missing distribution');
+  snapshotId = data.id;
+  return `coverage=${(data.distribution.coverage * 100).toFixed(1)}% walls=${data.distribution.walls.length}`;
+});
+
+await check('snapshot verify (hash + chain)', async () => {
+  const { data } = await json(`/snapshot/${snapshotId}/verify`);
+  assert(data.payloadMatches === true, 'payload hash mismatch');
+  return data.attestation ? `attestation ${data.attestation} onchainMatches=${data.onchainMatches}` : 'not attested';
+});
+
+await check('pooled study', async () => {
+  const { data } = await json('/reports/study');
+  assert(data.tokens > 0 && data.ratio > 0, 'empty study');
+  return `${data.tokens} tokens ratio=${data.ratio.toFixed(2)} ci=${data.ci ? data.ci.map((x: number) => x.toFixed(2)).join('..') : 'n/a'}`;
+});
+
