@@ -64,3 +64,22 @@ for (const q of QUERIES) {
 }
 console.log(`${candidates.size} candidate tokens`);
 
+let picked = 0;
+let budget = 0;
+for (const [mint, c] of candidates) {
+  if (picked >= COUNT) break;
+  const est = await estimateBackfill(mint);
+  // The estimate comes from 24h activity and ran 2x+ low on busy launches, so keep a wide margin under the trade cap.
+  if (!est || est.estCredits > MAX_CREDITS || est.estTrades > MAX_TRADES_PER_TOKEN / 3) {
+    console.log(`skip ${c.pool.padEnd(22)} est=${est?.estCredits ?? 'n/a'} credits trades=${est?.estTrades ?? 'n/a'}`);
+    continue;
+  }
+  picked++;
+  budget += est.estCredits;
+  console.log(`pick ${c.pool.padEnd(22)} ${mint} ${c.dex.padEnd(12)} age=${est.ageDays}d estTrades=${est.estTrades} estCredits=${est.estCredits}`);
+  if (DRY) continue;
+  await prismaQuery.token.upsert({ where: { mint }, create: { mint, curated: true, backfillState: 'queued' }, update: { curated: true, backfillState: 'queued' } });
+  await syncTokenMeta(mint);
+}
+console.log(`${picked} tokens ${DRY ? 'would be' : ''} queued, estimated ${budget} credits`);
+process.exit(0);
