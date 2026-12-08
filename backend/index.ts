@@ -59,3 +59,31 @@ await fastify.register(FastifySwagger, {
 });
 await fastify.register(FastifySwaggerUi, { routePrefix: '/docs' });
 
+fastify.get('/', async (_request: FastifyRequest, reply: FastifyReply) =>
+  reply.status(200).send({ success: true, error: null, data: { name: 'break-even-walls' } })
+);
+
+// Unhandled errors never reach clients with internals: 4xx keep Fastify's message, 5xx are logged and generic.
+fastify.setErrorHandler((err: FastifyError, _req, reply) => {
+  const status = err.statusCode ?? 500;
+  if (status < 500) {
+    const code = status === 429 ? 'RATE_LIMITED' : (err.code ?? 'BAD_REQUEST');
+    return reply.code(status).send({ success: false, error: { code, message: err.message }, data: null, timestamp: new Date().toISOString() });
+  }
+  return handleServerError(reply, err);
+});
+fastify.setNotFoundHandler((_req, reply) =>
+  reply.code(404).send({ success: false, error: { code: 'NOT_FOUND', message: 'Route not found' }, data: null, timestamp: new Date().toISOString() })
+);
+
+fastify.register(healthRoutes, { prefix: '/health' });
+fastify.register(tokenRoutes, { prefix: '/token' });
+fastify.register(walletRoutes, { prefix: '/wallet' });
+fastify.register(snapshotRoutes, { prefix: '/snapshot' });
+fastify.register(ogRoutes, { prefix: '/og' });
+fastify.register(launchRoutes, { prefix: '/launches' });
+fastify.register(reportRoutes, { prefix: '/reports' });
+fastify.register(actionRoutes, { prefix: '/api/actions' });
+fastify.register(liveRoutes, { prefix: '/live' });
+fastify.register(actionsJsonRoute);
+
