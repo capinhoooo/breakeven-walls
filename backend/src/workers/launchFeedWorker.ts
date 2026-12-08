@@ -17,3 +17,22 @@ const BATCH_SIZE = 100;
 const MAX_BUFFER = 10_000;
 const MAX_TEXT = 128;
 
+interface LaunchRow {
+  type: LaunchEventType;
+  mint: string;
+  name: string | null;
+  symbol: string | null;
+  pool: string | null;
+  fromPool: string | null;
+  at: Date;
+}
+
+let stream: CoinGeckoStream | null = null;
+let tasks: cron.ScheduledTask[] = [];
+let buffer: LaunchRow[] = [];
+let isFlushing = false;
+const stats = { received: 0, invalid: 0, inserted: 0, dropped: 0, byType: {} as Record<string, number> };
+
+const text = (v: unknown): string | null => cleanText(v, MAX_TEXT);
+const addr = (v: unknown): string | null => (isSolanaAddress(v) ? v : null);
+
