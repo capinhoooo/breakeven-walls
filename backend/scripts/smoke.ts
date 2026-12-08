@@ -19,3 +19,23 @@ async function json(path: string, init?: RequestInit) {
   return body;
 }
 
+const assert = (cond: unknown, msg: string) => {
+  if (!cond) throw new Error(msg);
+};
+
+let mint = '';
+let snapshotId = '';
+
+await check('health', async () => {
+  const { data } = await json('/health');
+  assert(data.db === true, 'database not reachable');
+  return `mode=${data.mode}`;
+});
+
+await check('leaderboard', async () => {
+  const { data } = await json('/token');
+  assert(Array.isArray(data) && data.length > 0, 'no tokens');
+  mint = data[0].mint;
+  return `${data.length} tokens`;
+});
+
