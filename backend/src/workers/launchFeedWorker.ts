@@ -36,3 +36,31 @@ const stats = { received: 0, invalid: 0, inserted: 0, dropped: 0, byType: {} as 
 const text = (v: unknown): string | null => cleanText(v, MAX_TEXT);
 const addr = (v: unknown): string | null => (isSolanaAddress(v) ? v : null);
 
+// Third-party payloads are untrusted: validate every field before it reaches the DB.
+const parseEvent = (m: CgStreamMessage): LaunchRow | null => {
+  if (m.n !== 'solana' || typeof m.ty !== 'string' || !TYPE_SET.has(m.ty)) return null;
+  if (!isSolanaAddress(m.ta)) return null;
+  if (typeof m.t !== 'number' || !Number.isInteger(m.t) || m.t <= 0) return null;
+  return {
+    type: m.ty as LaunchEventType,
+    mint: m.ta,
+    name: text(m.tn),
+    symbol: text(m.tsy),
+    pool: addr(m.pa),
+    fromPool: addr(m.fpa),
+    at: new Date(m.t * 1000),
+  };
+};
+
+const onMessage = (m: CgStreamMessage): void => {
+  stats.received++;
+  const row = parseEvent(m);
+  if (!row) {
+    stats.invalid++;
+    return;
+  }
+  stats.byType[row.type] = (stats.byType[row.type] ?? 0) + 1;
+  buffer.push(row);
+  if (buffer.length > MAX_BUFFER) stats.dropped += buffer.splice(0, buffer.length - MAX_BUFFER).length;
+};
+
