@@ -64,3 +64,22 @@ const onMessage = (m: CgStreamMessage): void => {
   if (buffer.length > MAX_BUFFER) stats.dropped += buffer.splice(0, buffer.length - MAX_BUFFER).length;
 };
 
+const flush = async (): Promise<void> => {
+  if (isFlushing || buffer.length === 0) return;
+  isFlushing = true;
+  try {
+    while (buffer.length) {
+      const batch = buffer.slice(0, BATCH_SIZE);
+      // Unique (type, mint) makes replays after reconnect idempotent.
+      const res = await prismaQuery.launchEvent.createMany({ data: batch, skipDuplicates: true });
+      buffer.splice(0, batch.length);
+      stats.inserted += res.count;
+    }
+  } catch (error) {
+    // Rows stay buffered and are retried on the next tick.
+    console.error(`[LaunchFeed] flush failed, ${buffer.length} buffered:`, error);
+  } finally {
+    isFlushing = false;
+  }
+};
+
