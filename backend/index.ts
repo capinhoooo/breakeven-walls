@@ -37,3 +37,25 @@ const fastify = Fastify({ logger: false, trustProxy: TRUST_PROXY_HOPS > 0 ? TRUS
 // CoinGecko calls made while serving a request use the visitor lane: fail fast when busy, capped per day.
 fastify.addHook('onRequest', (_req, _reply, done) => runInUserLane(done));
 
+await fastify.register(FastifyCors, {
+  origin: CORS_ORIGINS.includes('*') ? '*' : CORS_ORIGINS,
+  methods: ['GET', 'POST'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+});
+
+// Default per-IP limit; routes that spend CoinGecko credits set stricter ones.
+await fastify.register(FastifyRateLimit, { max: 120, timeWindow: '1 minute', keyGenerator: clientKey });
+
+// OpenAPI spec at /docs/json; must be registered before the routes it documents.
+await fastify.register(FastifySwagger, {
+  openapi: {
+    info: {
+      title: 'Break-Even Walls API',
+      description:
+        'Cost-basis walls, wall strength and attested snapshots for Solana tokens. Market data from the CoinGecko API (on-chain data provided by GeckoTerminal); walls, scores and studies are computed by Break-Even Walls.',
+      version: '1.0.0',
+    },
+  },
+});
+await fastify.register(FastifySwaggerUi, { routePrefix: '/docs' });
+
