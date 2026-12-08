@@ -107,3 +107,15 @@ const start = async (): Promise<void> => {
   }
 };
 
+// Close the WebSocket and DB pool cleanly on deploy restarts.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, async () => {
+    stopLaunchFeedWorker();
+    stopLiveTapeWorker();
+    await fastify.close().catch(() => undefined);
+    await prismaQuery.$disconnect().catch(() => undefined);
+    process.exit(0);
+  });
+}
+
+start();
