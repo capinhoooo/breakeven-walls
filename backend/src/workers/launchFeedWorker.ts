@@ -120,3 +120,33 @@ const enrich = async (): Promise<void> => {
   }
 };
 
+const logSummary = (): void => {
+  const types = LAUNCH_EVENT_TYPES.map((t) => `${t}=${stats.byType[t] ?? 0}`).join(' ');
+  console.log(
+    `[LaunchFeed] 1m: ${types} received=${stats.received} invalid=${stats.invalid} inserted=${stats.inserted} dropped=${stats.dropped} buffered=${buffer.length}`
+  );
+  stats.received = stats.invalid = stats.inserted = stats.dropped = 0;
+  stats.byType = {};
+};
+
+export const startLaunchFeedWorker = (): void => {
+  if (stream) return;
+  stream = new CoinGeckoStream({
+    channel: 'OnchainNewToken',
+    label: 'LaunchFeed',
+    filter: { network_ids: ['solana'], event_types: ['launchpad_graduated'] },
+    onMessage,
+  });
+  stream.start();
+  tasks = [cron.schedule('*/5 * * * * *', flush), cron.schedule('*/15 * * * * *', enrich), cron.schedule('* * * * *', logSummary)];
+  console.log('[LaunchFeed] Worker started: OnchainNewToken solana, flush every 5 s');
+};
+
+/** Closes the stream and flushes what is buffered. */
+export const stopLaunchFeedWorker = async (): Promise<void> => {
+  tasks.forEach((t) => t.stop());
+  tasks = [];
+  await stream?.stop();
+  stream = null;
+  await flush();
+};
