@@ -101,3 +101,114 @@ const tokenLabel = (t: { symbol: string | null; name: string | null; mint: strin
 const preflight = routeConfig(120);
 const noContent = async (_req: FastifyRequest, reply: FastifyReply) => reply.code(204).send();
 
+export const actionRoutes: FastifyPluginCallback = (app: FastifyInstance, _opts, done) => {
+  app.options('/walls/*', preflight, noContent);
+
+  app.get('/walls/:mint', routeConfig(120), async (req: FastifyRequest<MintParams>, reply: FastifyReply) => {
+    const { mint } = req.params;
+    if (!isSolanaAddress(mint)) return fail(reply, 400, 'Invalid token address');
+    const token = await prismaQuery.token.findUnique({ where: { mint }, select: { mint: true, symbol: true, name: true } });
+    if (!token) return fail(reply, 404, 'This token has no walls yet');
+    const snap = await latestSnapshot(mint);
+    const base = `${PUBLIC_API_URL}/api/actions/walls/${mint}`;
+    return send(reply, 200, {
+      type: 'action',
+      icon: `${PUBLIC_API_URL}/og/token/${mint}.png`,
+      title: `${tokenLabel(token)} break-even walls`,
+      description: snap
+        ? 'Where holders get their money back, rebuilt from every trade since launch. Sign a free message to see where your own break-even sits. On-chain data provided by GeckoTerminal.'
+        : 'Walls are not computed for this token yet. On-chain data provided by GeckoTerminal.',
+      label: 'Show my break-even',
+      disabled: !snap,
+      links: {
+        actions: [
+          { type: 'message', label: 'Show my break-even', href: `${base}/sign` },
+          { type: 'external-link', label: 'Open full walls', href: `${base}/open` },
+        ],
+      },
+    });
+  });
+
+  app.post('/walls/:mint/sign', routeConfig(30), async (req: FastifyRequest<MintParams & { Body: { account?: unknown } }>, reply: FastifyReply) => {
+    const { mint } = req.params;
+    const account = req.body?.account;
+    if (!isSolanaAddress(mint)) return fail(reply, 400, 'Invalid token address');
+    if (typeof account !== 'string' || !isSolanaAddress(account)) return fail(reply, 400, 'Invalid account');
+    const data: SignMessageData = {
+      domain: apiDomain,
+      address: account,
+      statement: STATEMENT,
+      nonce: randomBytes(12).toString('hex'),
+      issuedAt: new Date().toISOString(),
+      chainId: MAINNET,
+    };
+    return send(reply, 200, {
+      type: 'message',
+      data,
+      state: mac(mint, data),
+      links: { next: { type: 'post', href: `${PUBLIC_API_URL}/api/actions/walls/${mint}/verify` } },
+    });
+  });
+
+  app.post('/walls/:mint/verify', routeConfig(30), async (req: FastifyRequest<MintParams & { Body: VerifyBody }>, reply: FastifyReply) => {
+    const { mint } = req.params;
+    const body = req.body ?? {};
+    if (!isSolanaAddress(mint)) return fail(reply, 400, 'Invalid token address');
+    const data = parseData(body.data);
+    if (!data || typeof body.signature !== 'string' || typeof body.state !== 'string' || typeof body.account !== 'string') {
+      return fail(reply, 400, 'Missing signature data');
+    }
+    if (body.signature.length > MAX_SIG_LEN || body.state.length > 64) return fail(reply, 400, 'Invalid signature');
+    if (!macOk(mac(mint, data), body.state)) return fail(reply, 401, 'This request was not issued by Break-Even Walls');
+    if (data.address !== body.account || !isSolanaAddress(data.address)) return fail(reply, 401, 'Signed address does not match the account');
+    const age = Date.now() - Date.parse(data.issuedAt);
+    if (!(age >= -60_000 && age <= SIGN_TTL_MS)) return fail(reply, 401, 'Signature request expired, try again');
+    if (!(await verifyWalletSignature(data.address, signMessageText(data), body.signature))) return fail(reply, 401, 'Signature does not verify');
+
+    const token = await prismaQuery.token.findUnique({ where: { mint }, select: { mint: true, symbol: true, name: true } });
+    if (!token) return fail(reply, 404, 'This token has no walls yet');
+    try {
+      const b = await walletBasis(data.address, mint, { walletTrades: true });
+      if (b.basis === null) {
+        return send(reply, 200, {
+          type: 'completed',
+          icon: `${PUBLIC_API_URL}/og/token/${mint}.png`,
+          title: `${tokenLabel(token)} break-even walls`,
+          description: 'No buys of this token were found for your wallet, so there is no break-even to place.',
+          label: 'No position found',
+        });
+      }
+      const where = b.price ? (b.basis > b.price ? 'underwater' : 'in profit') : null;
+      const deeper = b.deeperPct !== null ? ` ${b.deeperPct.toFixed(1)}% of covered supply has a higher break-even than yours.` : '';
+      return send(reply, 200, {
+        type: 'completed',
+        icon: (() => {
+          const { exp, t } = issueCardToken(mint, data.address);
+          return `${PUBLIC_API_URL}/og/token/${mint}/you/${data.address}.png?exp=${exp}&t=${t}`;
+        })(),
+        title: `Your break-even on ${tokenLabel(token)}`,
+        description: `Break-even $${b.basis.toPrecision(4)}${where ? `, ${where}` : ''}.${deeper} Basis: ${b.basisSource === 'reconstruction-avg-cost' ? 'our reconstruction (average cost)' : b.basisSource === 'wallet-trades-avg-cost' ? 'your own trades (average cost, sells included)' : 'CoinGecko average buy price'}. On-chain data provided by GeckoTerminal.`,
+        label: 'Done',
+      });
+    } catch {
+      return fail(reply, 502, 'Could not load your position right now');
+    }
+  });
+
+  app.post('/walls/:mint/open', routeConfig(60), async (req: FastifyRequest<MintParams>, reply: FastifyReply) => {
+    const { mint } = req.params;
+    if (!isSolanaAddress(mint)) return fail(reply, 400, 'Invalid token address');
+    return send(reply, 200, { type: 'external-link', externalLink: `${PUBLIC_WEB_URL}/token/${mint}` });
+  });
+
+  done();
+};
+
+/** actions.json at the domain root; idempotent rule so blink clients detect the API paths directly. */
+export const actionsJsonRoute: FastifyPluginCallback = (app: FastifyInstance, _opts, done) => {
+  app.options('/actions.json', preflight, noContent);
+  app.get('/actions.json', routeConfig(120), async (_req, reply) =>
+    reply.send({ rules: [{ pathPattern: '/api/actions/**', apiPath: '/api/actions/**' }] })
+  );
+  done();
+};
