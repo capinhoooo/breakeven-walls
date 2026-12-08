@@ -87,3 +87,23 @@ fastify.register(actionRoutes, { prefix: '/api/actions' });
 fastify.register(liveRoutes, { prefix: '/live' });
 fastify.register(actionsJsonRoute);
 
+const start = async (): Promise<void> => {
+  try {
+    startErrorLogCleanupWorker();
+    if (READ_ONLY) console.log(`No paid CoinGecko key (${API_TIER}): read-only mode, stored snapshots and reports plus live public prices and candles`);
+    if (WORKERS_ENABLED && !READ_ONLY) {
+      startBackfillWorker();
+      startSnapshotWorker();
+      if (LAUNCH_FEED_ENABLED) startLaunchFeedWorker();
+      startLiveTapeWorker().catch((err) => console.error('[LiveTape] start failed:', err));
+      startReportWorker();
+      startAlertWorker();
+    }
+    await fastify.listen({ port: APP_PORT, host: '0.0.0.0' });
+    console.log(`Server started on http://localhost:${APP_PORT}`);
+  } catch (error) {
+    console.log('Error starting server: ', error);
+    process.exit(1);
+  }
+};
+
