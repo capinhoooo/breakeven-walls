@@ -83,3 +83,21 @@ const parseData = (raw: unknown): SignMessageData | null => {
   return { domain, address, statement, nonce, issuedAt, chainId };
 };
 
+async function verifyWalletSignature(addr: string, text: string, sigB58: string): Promise<boolean> {
+  try {
+    const sig = getBase58Encoder().encode(sigB58);
+    if (sig.length !== 64) return false;
+    const key = await getPublicKeyFromAddress(toAddress(addr));
+    return await verifySignature(key, signatureBytes(sig), new TextEncoder().encode(text));
+  } catch {
+    return false;
+  }
+}
+
+const tokenLabel = (t: { symbol: string | null; name: string | null; mint: string }) =>
+  t.symbol ? `$${t.symbol}` : t.name ?? `${t.mint.slice(0, 4)}...${t.mint.slice(-4)}`;
+
+// The CORS plugin's wildcard OPTIONS route ignores route config, so preflights need their own routes.
+const preflight = routeConfig(120);
+const noContent = async (_req: FastifyRequest, reply: FastifyReply) => reply.code(204).send();
+
