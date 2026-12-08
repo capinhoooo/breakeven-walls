@@ -76,3 +76,42 @@ async function poolsFor(mint: string): Promise<string[]> {
     .map((p) => p.attributes.address);
 }
 
+export const startLiveTapeWorker = async (): Promise<void> => {
+  if (stream || paused || !LIVE_TAPE_MINTS.length) return;
+  clearTapes();
+  poolToMint = new Map();
+  for (const mint of LIVE_TAPE_MINTS) {
+    if (!isSolanaAddress(mint)) continue;
+    const pools = await poolsFor(mint);
+    if (!pools.length) {
+      console.warn(`[LiveTape] ${mint} skipped: not reconstructed or no base-side pool`);
+      continue;
+    }
+    const trades = await prismaQuery.trade.findMany({
+      where: { mint, anomalous: false },
+      orderBy: { ts: 'asc' },
+      select: { wallet: true, qty: true, priceUsd: true, ts: true },
+    });
+    loadTape(mint, computePositions(trades));
+    pools.forEach((p) => poolToMint.set(p, mint));
+  }
+  liveTapeStats.pools = poolToMint.size;
+  if (!poolToMint.size) return;
+
+  stream = new CoinGeckoStream({
+    channel: 'OnchainTrade',
+    label: 'LiveTape',
+    filter: { 'network_id:pool_addresses': [...poolToMint.keys()].map((p) => `solana:${p}`) },
+    filterAction: 'set_pools',
+    onMessage,
+  });
+  stream.start();
+  console.log(`[LiveTape] streaming ${poolToMint.size} pools for ${new Set(poolToMint.values()).size} tokens`);
+};
+
+export const stopLiveTapeWorker = async (): Promise<void> => {
+  if (resumeTimer) clearTimeout(resumeTimer);
+  resumeTimer = null;
+  await stream?.stop();
+  stream = null;
+};
