@@ -43,3 +43,32 @@ flowchart LR
   SS ==> API[Fastify routes] ==> WEB[Web, embeds, Blinks]
 ```
 
+## Run it
+
+```bash
+docker compose up -d                      # Postgres 16 (from the repo root)
+cd backend && bun install
+cp .env.example .env                      # JWT_SECRET: openssl rand -hex 32
+bun run db:push                           # create tables
+bun run bundle:import                     # recorded results, hash-checked on import
+bun run dev                               # http://localhost:3700, OpenAPI at /docs
+```
+
+No CoinGecko key is needed to run it. `/health` reports `apiTier` (`pro`, `demo` or `keyless`).
+
+| Variable | Needed | Notes |
+|-|-|-|
+| `DATABASE_URL`, `JWT_SECRET` | yes | `JWT_SECRET` must be 32+ characters or the server refuses to start |
+| `COINGECKO_API_KEY` | for live data | Analyst plan or higher for trades, holders, wallet PnL, megafilter and WebSocket |
+| `COINGECKO_PLAN` | no | `demo` for a free Demo key (uses `api.coingecko.com`) |
+| `SOLANA_RPC_URL` | no | Mainnet reads. The public RPC works; a private RPC is faster for large tokens |
+| `SAS_CLUSTER`, `SAS_RPC_URL` | no | `devnet` by default |
+| `ATTESTER_SECRET_KEY` | for new attestations | `bun run sas:keygen`, fund it on devnet, then `bun run sas:setup` |
+| `SAS_KNOWN_CREDENTIALS` | no | Credentials whose attestations count as ours when verifying |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ALERTS_ENABLED` | for alerts | Bot from @BotFather, added to your channel |
+| `TRUST_PROXY_HOPS` | behind a proxy | Default 0, so `X-Forwarded-For` cannot be spoofed |
+| `SSR_SHARED_SECRET` | when deployed | Same value in `web/.env`, so server-rendered pages are limited per visitor |
+| `PUBLIC_WEB_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS` | when deployed | Links in alerts, absolute URLs for Actions, allowed web origin |
+| `USER_DAILY_CALLS`, `RECONSTRUCT_MAX_CREDITS`, `CREDIT_FLOOR`, `COINGECKO_MAX_RPM`, `MAX_TRADES_PER_TOKEN` | no | Budget guards (6,000 / 3,000 / 50,000 / by tier / 500,000) |
+| `WORKERS_ENABLED`, `LAUNCH_FEED_ENABLED`, `LIVE_TAPE_MINTS`, `LIVE_TAPE_MAX_MSGS_PER_DAY` | no | Workers and streams |
+
