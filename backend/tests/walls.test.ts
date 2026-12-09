@@ -61,3 +61,26 @@ describe('netFills', () => {
   });
 });
 
+describe('average cost positions', () => {
+  test('sells remove cost proportionally; excess goes to untrackedSold', () => {
+    const p = newPosition();
+    const ts = new Date();
+    applyTrade(p, { wallet: 'w', qty: 100, priceUsd: 1, ts });
+    applyTrade(p, { wallet: 'w', qty: 100, priceUsd: 3, ts });
+    expect(p.cost / p.qty).toBe(2);
+    applyTrade(p, { wallet: 'w', qty: -50, priceUsd: 10, ts });
+    expect(p.cost / p.qty).toBe(2);
+    applyTrade(p, { wallet: 'w', qty: -200, priceUsd: 10, ts });
+    expect(p.qty).toBe(0);
+    expect(p.untrackedSold).toBe(50);
+  });
+  test('computePositions groups by wallet', () => {
+    const ts = new Date();
+    const m = computePositions([
+      { wallet: 'a', qty: 10, priceUsd: 1, ts },
+      { wallet: 'b', qty: 5, priceUsd: 2, ts },
+    ]);
+    expect(m.size).toBe(2);
+  });
+});
+
