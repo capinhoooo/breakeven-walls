@@ -25,3 +25,39 @@ const row = (over: Record<string, unknown>) =>
     },
   }) as never;
 
+describe('toFill', () => {
+  test('direction comes from token addresses, not kind', () => {
+    const f = toFill(row({ kind: 'sell' }), MINT)!;
+    expect(f.qty).toBe(100);
+    expect(f.priceUsd).toBe(1.5);
+  });
+  test('sell uses from side', () => {
+    const f = toFill(row({ from_token_address: MINT, to_token_address: SOL, from_token_amount: '40', price_from_in_usd: '2' }), MINT)!;
+    expect(f.qty).toBe(-40);
+    expect(f.priceUsd).toBe(2);
+  });
+  test('unrelated rows are skipped', () => {
+    expect(toFill(row({ to_token_address: 'other' }), MINT)).toBeNull();
+  });
+});
+
+describe('netFills', () => {
+  test('multi-hop through the token cancels', () => {
+    const ts = new Date();
+    const out = netFills([
+      { txHash: 't', wallet: 'w', qty: 100, priceUsd: 1, ts, block: 1, anomalous: false },
+      { txHash: 't', wallet: 'w', qty: -100, priceUsd: 1, ts, block: 1, anomalous: false },
+    ]);
+    expect(out).toHaveLength(0);
+  });
+  test('partial net keeps value-weighted price', () => {
+    const ts = new Date();
+    const out = netFills([
+      { txHash: 't', wallet: 'w', qty: 100, priceUsd: 2, ts, block: 1, anomalous: false },
+      { txHash: 't', wallet: 'w', qty: -50, priceUsd: 2, ts, block: 1, anomalous: false },
+    ]);
+    expect(out[0]!.qty).toBe(50);
+    expect(out[0]!.priceUsd).toBeCloseTo(2);
+  });
+});
+
