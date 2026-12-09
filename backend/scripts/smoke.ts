@@ -58,3 +58,34 @@ await check('pooled study', async () => {
   return `${data.tokens} tokens ratio=${data.ratio.toFixed(2)} ci=${data.ci ? data.ci.map((x: number) => x.toFixed(2)).join('..') : 'n/a'}`;
 });
 
+await check('weekly report', async () => {
+  const { data } = await json('/reports/latest');
+  return `${data.week} attestation=${data.attestation ?? 'none'}`;
+});
+
+await check('share card', async () => {
+  const res = await fetch(`${base}/og/token/${mint}.png`);
+  assert(res.ok && res.headers.get('content-type') === 'image/png', `HTTP ${res.status}`);
+  return `${(await res.arrayBuffer()).byteLength} bytes`;
+});
+
+await check('blink metadata + CORS preflight', async () => {
+  const { links } = await json(`/api/actions/walls/${mint}`);
+  assert(links?.actions?.length, 'no linked actions');
+  const pre = await fetch(`${base}/api/actions/walls/${mint}/sign`, {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://dial.to', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+  });
+  assert(pre.headers.get('access-control-allow-origin') === '*', 'preflight not open');
+  return `${links.actions.length} actions, preflight ok`;
+});
+
+await check('errors stay generic', async () => {
+  const res = await fetch(`${base}/no-such-route`);
+  const body = (await res.json()) as Record<string, any>;
+  assert(res.status === 404 && !JSON.stringify(body).includes('stack'), 'unexpected error body');
+  return '404 without internals';
+});
+
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);
