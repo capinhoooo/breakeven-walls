@@ -91,3 +91,21 @@ Deploy: build [`Dockerfile`](Dockerfile). Its start command (`bun run start:depl
 
 ## How the CoinGecko API is used
 
+| Feature | Endpoint | Code |
+|-|-|-|
+| Every trade since launch, adaptive slices | `/onchain/networks/solana/tokens/{mint}/trades/range` | [`onchain.ts:37`](src/lib/coingecko/onchain.ts#L37), [`trades.ts:100`](src/lib/walls/trades.ts#L100) |
+| Pools, launchpad, first pool date | `/onchain/networks/solana/tokens/{mint}/pools` | [`onchain.ts:99`](src/lib/coingecko/onchain.ts#L99) |
+| Metadata, logo, developer wallet, holder count, NSFW flag | `/onchain/networks/solana/tokens/{mint}/info` | [`onchain.ts:77`](src/lib/coingecko/onchain.ts#L77) |
+| Quick view for any mint | `/tokens/{mint}/top_holders?include_pnl_details=true`, `/tokens/{mint}/top_traders` | [`sampled.ts:23`](src/lib/walls/sampled.ts#L23) |
+| Validation gate | `/tokens/{mint}/top_traders` | [`report.ts:55`](src/lib/walls/report.ts#L55) |
+| Basis of transferred tokens | `/onchain/networks/solana/wallets/{wallet}/transfers` | [`transferBasis.ts:72`](src/lib/walls/transferBasis.ts#L72) |
+| A wallet's own break-even | `/onchain/wallets/{wallet}/pnl`, `/onchain/networks/solana/wallets/{wallet}/trades` | [`walletTrades.ts:36`](src/lib/walls/walletTrades.ts#L36) |
+| Prices for snapshots and alerts | `/onchain/simple/networks/solana/token_price/{mints}` | [`onchain.ts:204`](src/lib/coingecko/onchain.ts#L204) |
+| Candles and holder trend | `/tokens/{mint}/ohlcv/{tf}`, `/pools/{pool}/ohlcv/{tf}`, `/tokens/{mint}/holders_chart` | [`onchain.ts:154-189`](src/lib/coingecko/onchain.ts#L154-L189) |
+| Curated set discovery | `/onchain/pools/megafilter` | [`seed-curated.ts`](scripts/seed-curated.ts) |
+| Graduation feed | WebSocket `OnchainNewToken` | [`launchFeedWorker.ts:135`](src/workers/launchFeedWorker.ts#L135) |
+| Live break-even tape | WebSocket `OnchainTrade` | [`liveTapeWorker.ts:102`](src/workers/liveTapeWorker.ts#L102) |
+| Credit guard | `/key` | [`client.ts:178`](src/lib/coingecko/client.ts#L178) |
+
+**Access tiers.** [`routeFor`](src/lib/coingecko/client.ts#L96) sends each call to the pro API, the Demo API, or GeckoTerminal's public API (same path minus `/onchain`) depending on the key. Only [`PUBLIC_PATHS`](src/lib/coingecko/client.ts#L86) are allowed without a paid plan; anything else returns 503 before any request is made.
+
