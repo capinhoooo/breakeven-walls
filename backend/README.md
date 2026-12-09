@@ -109,3 +109,34 @@ Deploy: build [`Dockerfile`](Dockerfile). Its start command (`bun run start:depl
 
 **Access tiers.** [`routeFor`](src/lib/coingecko/client.ts#L96) sends each call to the pro API, the Demo API, or GeckoTerminal's public API (same path minus `/onchain`) depending on the key. Only [`PUBLIC_PATHS`](src/lib/coingecko/client.ts#L86) are allowed without a paid plan; anything else returns 503 before any request is made.
 
+**Visitor lane.** Requests triggered by visitors run inside [`runInUserLane`](src/lib/coingecko/client.ts#L49): a daily budget, fail-fast `BUSY` instead of queueing, and a credit floor on paid keys. Workers keep their own share of the rate limit.
+
+Attribution: on-chain data provided by GeckoTerminal, powered by CoinGecko API.
+
+## How Solana is used
+
+- **Real balances from chain.** `getProgramAccounts` on the Token and Token-2022 programs, filtered by mint and sliced to owner and amount. Balances are summed by owner and checked against mint supply. Owners are classified: pool vaults, pump.fun bonding curves, Raydium, Meteora and Orca authorities, the burn address, the dev wallet and other program-owned accounts. Pools, curves and burns come out of the float.
+- **Attestations.** Each full snapshot and each weekly report is written to the Solana Attestation Service (program `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`, devnet by default) under credential `BreakEvenWalls` (`6KPWMt2rsXYJ4NEsZkKRc1fySrRM42Zmeg3jXqUq2K4R`), schema `walls-snapshot` v1 (`86SiopuxKBMis3a5bDxBzVeU6nvnEAXyMyTDEP5CXrw`): `subject, kind, method, day, coverage_bps, sha256`. The attestation address is derived from the payload hash. `GET /snapshot/:id/verify` recomputes the hash and reads it back from chain ([`readAttestation`](src/lib/solana/attest.ts#L219)).
+- **Blink: "Show my break-even".** A [Solana Action](https://solana.com/docs/advanced/actions) at `/api/actions/walls/:mint`. It is gasless: the wallet signs a plain message (the spec's `message` action, 10-minute expiry, HMAC-bound `state`), the server verifies the Ed25519 signature with `@solana/kit` ([`actionRoutes.ts:91`](src/routes/actionRoutes.ts#L91)), and the completed action shows a card with that wallet's break-even on the walls. `actions.json` is served at the root, and `Access-Control-Allow-Origin: *` is set only on Action routes.
+
+## API
+
+Full OpenAPI spec at `/docs`. Responses use `{ success, error, data }`.
+
+| Route | Returns |
+|-|-|
+| `GET /token` | Curated leaderboard: nearest wall, coverage, strength |
+| `GET /token/:mint` | Metadata, pools, recent snapshots |
+| `GET /token/:mint/walls?mode=auto|full|sampled` | Distribution, walls, supply to clear, strength, validation, reconciliation, sources |
+| `GET /token/:mint/estimate`, `POST /token/:mint/reconstruct` | Credit estimate; queue a full reconstruction (capped) |
+| `GET /token/:mint/ohlcv?tf=day|hour`, `/holders-chart` | Chart data |
+| `GET /wallet/:address/basis/:mint` | Your basis and the share of supply deeper underwater |
+| `GET /snapshot/:id`, `/snapshot/:id/verify` | Payload, hash check, on-chain attestation |
+| `GET /reports`, `/reports/latest`, `/reports/:week`, `/reports/study` | Weekly reports; live pooled study |
+| `GET /og/token/:mint.png` | Share card |
+| `GET /launches/recent`, `/launches/stats` | pump.fun graduation feed |
+| `GET /og/token/:mint/you/:address.png` | Share card with a wallet's own break-even line |
+| `GET /api/actions/walls/:mint`, `POST .../sign`, `.../verify`, `.../open`, `GET /actions.json` | Solana Action (blink) |
+| `GET /live`, `/live/:mint`, `/live/:mint/stream` | Live tape: every trade classified against the seller's reconstructed basis (SSE stream) |
+| `GET /health` | DB, mode, credits left, queue |
+
