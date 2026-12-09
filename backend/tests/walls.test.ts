@@ -149,3 +149,43 @@ describe('solana actions sign message', () => {
   });
 });
 
+describe('live tape classification', () => {
+  test('sells are classified against the seller basis', async () => {
+    const { classify } = await import('../src/lib/walls/liveTape.ts');
+    expect(classify(10, 1, null).kind).toBe('buy');
+    expect(classify(-10, 1, null).kind).toBe('untracked_sell');
+    expect(classify(-10, 1.04, 1).kind).toBe('breakeven_exit');
+    expect(classify(-10, 0.9, 1).kind).toBe('loss_exit');
+    expect(classify(-10, 1.2, 1).kind).toBe('profit_exit');
+  });
+});
+
+describe('pooled study validation gate', () => {
+  test('tokens that fail validation are excluded and listed', () => {
+    const s = (num: number, den: number) => ({
+      parts: { main: { num, den }, up25: { num: 1, den: 1 }, down20: { num: 1, den: 1 } },
+      schedule: [], touches: 1, touchSells: 1, wallets: 1, ratio: num / den, ci: null, enough: true,
+    });
+    const r = pooledStudy([
+      { mint: 'a', symbol: 'A', s: s(4, 2) as never, validation: { compared: 40, within2pct: 39 } },
+      { mint: 'b', symbol: 'B', s: s(2, 2) as never, validation: { compared: 40, within2pct: 20 } },
+    ]);
+    expect(r.ratio).toBe(2);
+    expect(r.excluded.map((e) => e.mint)).toEqual(['b']);
+  });
+
+  test('truncated histories are excluded even when they validate', () => {
+    const s = (num: number, den: number) => ({
+      parts: { main: { num, den }, up25: { num: 1, den: 1 }, down20: { num: 1, den: 1 } },
+      schedule: [], touches: 1, touchSells: 1, wallets: 1, ratio: num / den, ci: null, enough: true,
+    });
+    const v = { compared: 40, within2pct: 40 };
+    const r = pooledStudy([
+      { mint: 'a', symbol: 'A', s: s(4, 2) as never, validation: v },
+      { mint: 'c', symbol: 'C', s: s(9, 1) as never, validation: v, truncated: true },
+    ]);
+    expect(r.ratio).toBe(2);
+    expect(r.excluded).toEqual([{ mint: 'c', symbol: 'C', reason: 'history truncated at the trade cap' }]);
+  });
+});
+
