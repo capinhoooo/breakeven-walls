@@ -20,3 +20,25 @@ const fail = (msg: string): never => {
   process.exit(1);
 };
 
+if (!mint || !isSolanaAddress(mint)) fail('Usage: bun scripts/test-alert.ts <mint> [--send] [--png <path>]');
+
+const token = (await prismaQuery.token.findUnique({ where: { mint: mint! }, select: { mint: true, symbol: true, name: true } })) ?? fail('Unknown mint');
+const snap = (await latestSnapshot(token.mint, 'avg-v1')) ?? fail('No avg-v1 snapshot for this mint');
+const view = readSnapshot(snap.payload) ?? fail('Malformed snapshot payload');
+const price = (await tokenPrices([token.mint])).get(token.mint) ?? fail('No live price from GeckoTerminal');
+
+console.log(`snapshot ${snap.id} (${snap.day.toISOString().slice(0, 10)}), live price ${price}`);
+for (const w of view.walls) {
+  const state = price > w.hi ? 'broken' : price < w.lo ? `${(((w.lo - price) / price) * 100).toFixed(2)}% above price` : 'price inside';
+  console.log(`  wall ${w.lo.toPrecision(4)} to ${w.hi.toPrecision(4)}  ${w.pctFloat.toFixed(2)}% float  ${state}${w.pctFloat < ALERT_MIN_WALL_PCT ? '  (below alert size)' : ''}`);
+}
+
+let alerts = findAlerts(view, price, snap.id);
+if (!alerts.length) {
+  const nearest = view.walls.filter((w) => w.pctFloat >= ALERT_MIN_WALL_PCT && w.lo > price).sort((a, b) => a.lo - b.lo)[0];
+  console.log('\nNo alert condition met.');
+  if (!nearest || send) process.exit(0);
+  console.log('Preview for the nearest qualifying wall:');
+  alerts = [makeAlert('wall_approach', nearest, price, snap.id)];
+}
+
