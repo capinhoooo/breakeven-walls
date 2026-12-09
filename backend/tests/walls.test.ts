@@ -215,3 +215,36 @@ describe('wall backtest outcomes', () => {
   });
 });
 
+describe('cleanText', () => {
+  test('strips bidi overrides, zero-width and control chars', async () => {
+    const { cleanText } = await import('../src/utils/miscUtils.ts');
+    expect(cleanText('‮CXN')).toBe('CXN');
+    expect(cleanText('a​b\u0007c')).toBe('abc');
+    expect(cleanText('  ⁦ ')).toBeNull();
+    expect(cleanText(42)).toBeNull();
+    expect(cleanText('x'.repeat(200), 10)).toHaveLength(10);
+  });
+});
+
+describe('supply-weighted sell share', () => {
+  test('share of held supply sold in the period price reaches break-even', async () => {
+    const { measureStrength, PERIOD_MS } = await import('../src/lib/walls/strength.ts');
+    const t0 = Date.UTC(2026, 0, 1);
+    const at = (period: number) => new Date(t0 + period * PERIOD_MS + 60_000);
+    // M only sells (never holds), so it sets the price without becoming a position.
+    const trades = [
+      { wallet: 'A', qty: 100, priceUsd: 1, ts: at(0) },
+      { wallet: 'M', qty: -1, priceUsd: 1, ts: at(0) },
+      { wallet: 'M', qty: -1, priceUsd: 0.8, ts: at(1) },
+      { wallet: 'M', qty: -1, priceUsd: 0.8, ts: at(2) },
+      { wallet: 'M', qty: -1, priceUsd: 0.8, ts: at(3) },
+      { wallet: 'M', qty: -1, priceUsd: 1.05, ts: at(4) },
+      { wallet: 'A', qty: -50, priceUsd: 1.05, ts: at(4) },
+    ];
+    const s = measureStrength(trades as never);
+    expect(s.supplySold.touch).toBeCloseTo(0.5, 6);
+    expect(s.supplySold.under).toBe(0);
+    expect(s.supplySold.ci).toBeNull(); // too few periods for a CI
+  });
+});
+
