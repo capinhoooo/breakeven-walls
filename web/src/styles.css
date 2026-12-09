@@ -54,3 +54,22 @@
   }
 }
 
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-muted {
+    color: rgb(7 29 22 / 0.62);
+  }
+
+  .text-faint {
+    color: rgb(7 29 22 / 0.42);
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-10px) rotate(var(--r, 0deg)); }
+}
+
