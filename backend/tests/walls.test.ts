@@ -130,3 +130,22 @@ describe('hashing and report helpers', () => {
   });
 });
 
+describe('address validation', () => {
+  test('accepts base58 mints, rejects junk', () => {
+    expect(isSolanaAddress(MINT)).toBe(true);
+    expect(isSolanaAddress('0xabc')).toBe(false);
+    expect(isSolanaAddress('../../etc/passwd')).toBe(false);
+  });
+});
+
+describe('solana actions sign message', () => {
+  test('text matches the spec createSignMessageText template', async () => {
+    const { signMessageText } = await import('../src/routes/actionRoutes.ts');
+    const d = { domain: 'api.example.com', address: MINT, statement: 'Hi', nonce: 'abc12345', issuedAt: '2026-12-08T00:00:00.000Z', chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' };
+    expect(signMessageText(d)).toBe(
+      `api.example.com wants you to sign a message with your account:\n${MINT}\n\nHi\n\nChain ID: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp\nNonce: abc12345\nIssued At: 2026-12-08T00:00:00.000Z`
+    );
+    expect(signMessageText({ ...d, chainId: undefined })).not.toContain('Chain ID');
+  });
+});
+
