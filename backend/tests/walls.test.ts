@@ -84,3 +84,23 @@ describe('average cost positions', () => {
   });
 });
 
+describe('buildDistribution', () => {
+  test('finds an underwater wall above price and sums supply to clear', () => {
+    const holders = [
+      ...Array.from({ length: 50 }, (_, i) => ({ wallet: `p${i}`, balance: 10, basis: 0.5 + i * 0.001, firstBuyAt: null })),
+      ...Array.from({ length: 50 }, (_, i) => ({ wallet: `u${i}`, balance: 20, basis: 2 + i * 0.001, firstBuyAt: null })),
+    ];
+    const d = buildDistribution(holders, 1, 1500);
+    expect(d.underwater).toBe(1000);
+    expect(d.inProfit).toBe(500);
+    expect(d.walls[0]!.lo).toBeGreaterThan(1);
+    expect(d.walls[0]!.pctFloat).toBeCloseTo((1000 / 1500) * 100, 0);
+    expect(d.supplyToClear.at(-1)!.supply).toBe(1000);
+  });
+  test('unknown basis is reported, not bucketed', () => {
+    const d = buildDistribution([{ wallet: 'x', balance: 10, basis: null, firstBuyAt: null }], 1, 10);
+    expect(d.unknown).toBe(10);
+    expect(d.buckets).toHaveLength(0);
+  });
+});
+
