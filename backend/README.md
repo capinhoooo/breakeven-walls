@@ -72,3 +72,22 @@ No CoinGecko key is needed to run it. `/health` reports `apiTier` (`pro`, `demo`
 | `USER_DAILY_CALLS`, `RECONSTRUCT_MAX_CREDITS`, `CREDIT_FLOOR`, `COINGECKO_MAX_RPM`, `MAX_TRADES_PER_TOKEN` | no | Budget guards (6,000 / 3,000 / 50,000 / by tier / 500,000) |
 | `WORKERS_ENABLED`, `LAUNCH_FEED_ENABLED`, `LIVE_TAPE_MINTS`, `LIVE_TAPE_MAX_MSGS_PER_DAY` | no | Workers and streams |
 
+Deploy: build [`Dockerfile`](Dockerfile). Its start command (`bun run start:deploy`) creates missing tables without data loss, imports the bundle when the database is empty, then serves.
+
+### Scripts
+
+| Command | What it does |
+|-|-|
+| `bun run seed:curated` | Pick tokens from the pools megafilter with credit estimates and queue them |
+| `bun run reconstruct <mint>` | Backfill, holder scan, snapshot and attestation for one token now |
+| `bun run snapshot:daily` | Refresh snapshots for every curated token |
+| `bun run report` | Build and attest this week's Walls Report |
+| `bun run attest:pending` | Attest every snapshot and report that has no attestation yet |
+| `bun run holders <mint>` | Holder scan only |
+| `bun run sas:keygen`, `bun run sas:setup` | Attester keypair, then the SAS credential and schema |
+| `bun run bundle:export`, `bun run bundle:import` | Move computed results between databases |
+| `bun test` | Unit tests (24) |
+| `bun run smoke [baseUrl]` | End-to-end checks against a running server |
+
+## How the CoinGecko API is used
+
