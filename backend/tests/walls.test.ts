@@ -189,3 +189,29 @@ describe('pooled study validation gate', () => {
   });
 });
 
+describe('personal card token', () => {
+  test('binds mint, address and expiry', async () => {
+    const { issueCardToken, verifyCardToken } = await import('../src/lib/cardToken.ts');
+    const { exp, t } = issueCardToken(MINT, SOL);
+    expect(verifyCardToken(MINT, SOL, exp, t)).toBe(true);
+    expect(verifyCardToken(MINT, MINT, exp, t)).toBe(false);
+    expect(verifyCardToken(MINT, SOL, exp + 1, t)).toBe(false);
+    expect(verifyCardToken(MINT, SOL, Math.floor(Date.now() / 1000) - 1, t)).toBe(false);
+  });
+});
+
+describe('wall backtest outcomes', () => {
+  test('first touch then 24 h decide rejected, broken, stalled or untouched', async () => {
+    const { outcomeAt } = await import('../src/lib/walls/backtest.ts');
+    const bar = (high: number, close: number) => ({ high, close });
+    // touches 1.0 at bar 2, then closes 5% under: rejected
+    expect(outcomeAt([bar(0.9, 0.9), bar(0.95, 0.95), bar(1.0, 0.98), bar(0.96, 0.94)], 0, 1)).toBe('rejected');
+    // touches and closes 3% above: broken
+    expect(outcomeAt([bar(0.9, 0.9), bar(1.05, 1.04)], 0, 1)).toBe('broken');
+    // touches and hovers: stalled
+    expect(outcomeAt([bar(0.9, 0.9), bar(1.0, 0.99), bar(1.0, 1.0)], 0, 1)).toBe('stalled');
+    // never reaches: untouched
+    expect(outcomeAt([bar(0.9, 0.9), bar(0.95, 0.95)], 0, 1)).toBe('untouched');
+  });
+});
+
