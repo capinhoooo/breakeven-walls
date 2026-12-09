@@ -73,3 +73,31 @@
   50% { transform: translateY(-10px) rotate(var(--r, 0deg)); }
 }
 
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+@keyframes peek {
+  0%, 70%, 100% { transform: translateY(0); }
+  80% { transform: translateY(-3px); }
+  90% { transform: translateY(1px); }
+}
+
+.animate-peek {
+  animation: peek 4s ease-in-out infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marquee 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float, .animate-peek, .animate-marquee {
+    animation: none;
+  }
+}
