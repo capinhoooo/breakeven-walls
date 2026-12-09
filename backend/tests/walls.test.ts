@@ -248,3 +248,28 @@ describe('supply-weighted sell share', () => {
   });
 });
 
+describe('case files', () => {
+  test('records a real wall touch with who sold during it', async () => {
+    const { backtestWalls } = await import('../src/lib/walls/backtest.ts');
+    const P = 4 * 3_600_000;
+    const t0 = Date.UTC(2026, 0, 1);
+    const at = (period: number) => new Date(t0 + period * P + 60_000);
+    const trades: { wallet: string; qty: number; priceUsd: number; ts: Date }[] = [
+      { wallet: 'A', qty: 100, priceUsd: 1, ts: at(0) },
+      { wallet: 'B', qty: 100, priceUsd: 1, ts: at(0) },
+    ];
+    for (let k = 1; k < 60; k++) trades.push({ wallet: 'M', qty: -1, priceUsd: 0.8, ts: at(k) });
+    trades.push({ wallet: 'M', qty: -1, priceUsd: 1.05, ts: at(60) }, { wallet: 'A', qty: -50, priceUsd: 1.05, ts: at(60) });
+    for (let k = 61; k < 80; k++) trades.push({ wallet: 'M', qty: -1, priceUsd: 0.9, ts: at(k) });
+    const r = backtestWalls(trades as never);
+    expect(r.caseFiles.length).toBe(1);
+    const c = r.caseFiles[0]!;
+    expect(c.holders).toBe(2);
+    expect(c.sellers).toBe(1);
+    expect(c.tokensSold).toBe(50);
+    expect(c.soldShare).toBeCloseTo(0.25, 6);
+    expect(c.outcome).toBe('broken'); // the touch period closed at 1.05, over 3% above the wall
+    expect(c.path.length).toBeGreaterThan(10);
+  });
+});
+
