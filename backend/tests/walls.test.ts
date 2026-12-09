@@ -104,3 +104,29 @@ describe('buildDistribution', () => {
   });
 });
 
+describe('hashing and report helpers', () => {
+  test('canonical JSON ignores key order', () => {
+    expect(canonicalJson({ b: 1, a: { d: 2, c: [3] } })).toBe(canonicalJson({ a: { c: [3], d: 2 }, b: 1 }));
+  });
+  test('canonical JSON is stable when the DB trims float digits', () => {
+    const a = canonicalJson({ x: 16150006.711205998, y: [NaN, 1e-16] });
+    expect(a).toBe(canonicalJson({ x: 16150006.711206, y: [null, 1e-16] }));
+    expect(canonicalJson(JSON.parse(a))).toBe(a);
+  });
+  test('ISO week', () => {
+    expect(isoWeek(new Date('2026-12-08T00:00:00Z'))).toBe('2026-W50');
+    expect(isoWeek(new Date('2027-01-01T00:00:00Z'))).toBe('2026-W53');
+  });
+  test('pooled MH is the ratio of summed parts', () => {
+    const s = (num: number, den: number) => ({
+      parts: { main: { num, den }, up25: { num: 1, den: 1 }, down20: { num: 1, den: 1 } },
+      schedule: [], touches: 1, touchSells: 1, wallets: 1, ratio: num / den, ci: null, enough: true,
+    });
+    const r = pooledStudy([
+      { mint: 'a', symbol: 'A', s: s(4, 2) as never },
+      { mint: 'b', symbol: 'B', s: s(2, 2) as never },
+    ]);
+    expect(r.ratio).toBe(1.5);
+  });
+});
+
