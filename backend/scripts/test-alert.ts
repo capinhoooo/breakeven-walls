@@ -42,3 +42,17 @@ if (!alerts.length) {
   alerts = [makeAlert('wall_approach', nearest, price, snap.id)];
 }
 
+const alert = alerts[0]!;
+const caption = alertCaption(token, alert, view.pressure);
+console.log(`\nkind=${alert.kind} key=${alert.key} caption=${visibleLength(caption)}/${MAX_CAPTION} chars\n`);
+console.log(caption);
+
+const png = await renderCard(snap.payload, token);
+console.log(`\ncard PNG ${png.byteLength} bytes, signature ${png.subarray(1, 4).toString()}`);
+if (pngPath) await writeFile(pngPath, png);
+
+if (send) {
+  const id = await deliverAlert(token, snap, alert, view.pressure);
+  console.log(id === null ? 'Already sent in the last 24 h, skipped.' : `Sent, message_id ${id}`);
+}
+process.exit(0);
