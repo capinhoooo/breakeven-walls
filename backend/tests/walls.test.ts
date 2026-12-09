@@ -273,3 +273,31 @@ describe('case files', () => {
   });
 });
 
+describe('keyless routing', () => {
+  test('public on-chain paths go to GeckoTerminal; paid-only paths are refused before any call', async () => {
+    const { routeFor } = await import('../src/lib/coingecko/client.ts');
+    const r = routeFor('/onchain/networks/solana/pools/ABC/ohlcv/hour', 'aggregate=4', 'keyless', '');
+    expect(r.url).toBe('https://api.geckoterminal.com/api/v2/networks/solana/pools/ABC/ohlcv/hour?aggregate=4');
+    expect(r.headers).toEqual({});
+    const d = routeFor('/onchain/networks/solana/tokens/ABC/info', '', 'demo', 'k');
+    expect(d.url).toBe('https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/ABC/info');
+    expect(d.headers).toEqual({ 'x-cg-demo-api-key': 'k' });
+    expect(() => routeFor('/onchain/networks/solana/tokens/ABC/trades/range', '', 'keyless', '')).toThrow(/paid CoinGecko plan/);
+    expect(() => routeFor('/key', '', 'demo', 'k')).toThrow(/paid CoinGecko plan/);
+  });
+});
+
+describe('wallsAbove', () => {
+  const { wallsAbove } = require('../src/lib/walls/livePrice.ts');
+  const walls = [
+    { lo: 1, hi: 2 },
+    { lo: 3, hi: 4 },
+    { lo: 0.2, hi: 0.4 },
+  ];
+  test('drops walls price has passed, zero distance inside a wall, nearest first', () => {
+    const out = wallsAbove(walls, 1.5);
+    expect(out.map((w: { lo: number }) => w.lo)).toEqual([1, 3]);
+    expect(out[0].distancePct).toBe(0);
+    expect(out[1].distancePct).toBeCloseTo(100);
+  });
+});
