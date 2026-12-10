@@ -81,3 +81,98 @@ const formatNumeral = (value: number, formatStr: string): string => {
   return value.toString()
 }
 
+export const formatUiNumber = (
+  num: number | string,
+  currency: string = '',
+  options: FormatOptions = {},
+): string => {
+  try {
+    const {
+      round = false,
+      exactDecimals = false,
+      maxDecimals = 9,
+      defaultDecimals = 2,
+      humanize = false,
+      humanizeThreshold = 10000,
+    } = options
+
+    const value = typeof num === 'string' ? parseFloat(num) : num || 0
+    const currencyStr = currency ? ` ${currency.trim()}` : ''
+
+    if (Math.abs(value) < 1e-9) {
+      return defaultDecimals && maxDecimals !== 0
+        ? `0.${'0'.repeat(Math.min(defaultDecimals, maxDecimals))}${currencyStr}`
+        : `0${currencyStr}`
+    }
+
+    if (Math.abs(value) < 1e-6) {
+      return `${value.toExponential(2)}${currencyStr}`
+    }
+
+    if (humanize && Math.abs(value) >= humanizeThreshold) {
+      return `${formatNumeral(value, '0.[00]a')}${currencyStr}`
+    }
+
+    if (exactDecimals) {
+      const stringValue = value.toString()
+      if (stringValue.includes('.')) {
+        const [wholePart, decimalPart] = stringValue.split('.')
+        const formattedWholePart = wholePart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+        const trimmedDecimalPart = decimalPart.slice(0, maxDecimals).replace(/0+$/, '')
+        return trimmedDecimalPart
+          ? `${formattedWholePart}.${trimmedDecimalPart}${currencyStr}`
+          : `${formattedWholePart}${currencyStr}`
+      }
+      return `${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${currencyStr}`
+    }
+
+    if (round) {
+      const significantFigures = value > 1_000_000 ? 10 : 5
+      return `${value.toPrecision(significantFigures).replace(/\.?0+$/, '')}${currencyStr}`
+    }
+
+    let decimalsToShow = defaultDecimals !== undefined ? defaultDecimals : 2
+
+    if (Math.abs(value) < 1 && Math.abs(value) > 0) {
+      const valueStr = value.toString()
+      if (valueStr.includes('e-')) {
+        const exponent = parseInt(valueStr.split('e-')[1])
+        decimalsToShow = Math.min(Math.max(exponent, decimalsToShow), maxDecimals)
+      } else if (valueStr.includes('.')) {
+        const decimalPart = valueStr.split('.')[1]
+        let leadingZeros = 0
+        for (let i = 0; i < decimalPart.length; i++) {
+          if (decimalPart[i] === '0') {
+            leadingZeros++
+          } else {
+            break
+          }
+        }
+        decimalsToShow = Math.min(Math.max(leadingZeros + 1, decimalsToShow), maxDecimals)
+      }
+    }
+
+    const fixedValue = value.toFixed(decimalsToShow)
+    const [wholePart, decimalPart] = fixedValue.split('.')
+    const formattedWholePart = wholePart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    const trimmedDecimalPart = decimalPart ? decimalPart.replace(/0+$/, '') : ''
+
+    return trimmedDecimalPart
+      ? `${formattedWholePart}.${trimmedDecimalPart}${currencyStr}`
+      : `${formattedWholePart}${currencyStr}`
+  } catch {
+    const fallbackValue = num?.toString() || '0'
+    return currency ? `${fallbackValue} ${currency.trim()}` : fallbackValue
+  }
+}
+
+export const capitalizeFirstLetter = (str: string): string => {
+  return str.charAt(0).toUpperCase() + str.slice(1)
+}
+
+export function unsluggify(slug: string, separator: string = '-'): string {
+  return slug
+    .split(separator)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ')
+}
