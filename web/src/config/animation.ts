@@ -60,3 +60,27 @@ export const getTransitionConfig = (type: TransitionName) => {
   }
 };
 
+export const TRANSITION_DEFAULT = { duration: 0.3, ease: EASE_OUT_CUBIC }
+export const TRANSITION_FAST = { duration: 0.2, ease: EASE_OUT_QUART }
+export const TRANSITION_SLOW = { duration: 0.5, ease: EASE_OUT_EXPO }
+
+export const FADE_IN_UP = {
+  initial: { opacity: 0, y: 20 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -20 },
+  transition: TRANSITION_DEFAULT,
+}
+
+export const FADE_IN = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: TRANSITION_DEFAULT,
+}
+
+export const SCALE_IN = {
+  initial: { opacity: 0, scale: 0.95 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.95 },
+  transition: SPRING_SMOOTH_ONE,
+}
