@@ -18,3 +18,23 @@ export const SPRING_BOUNCE_ONE = {
   bounce: 0.45,
 } as Transition;
 
+export const SPRING_SMOOTH_TWO = {
+  type: "spring",
+  stiffness: 300,
+  damping: 30,
+} as Transition;
+
+export const SPRING_SMOOTH_SLIDE = {
+  type: "spring",
+  stiffness: 200,
+  damping: 30,
+  mass: 1,
+} as Transition;
+
+export const SPRING_CONTENT_ENTRY = {
+  type: "spring",
+  stiffness: 180,
+  damping: 24,
+  mass: 1,
+} as Transition;
+
