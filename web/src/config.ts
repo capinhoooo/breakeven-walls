@@ -19,3 +19,31 @@ interface AppConfig {
   }
 }
 
+export const config: AppConfig = {
+  appName: 'Web Starter',
+  appDescription: 'A modern web starter template by Kwek Labs',
+
+  // Social links
+  links: {
+    twitter: '',
+    github: '',
+    telegram: '',
+    discord: '',
+    docs: '',
+    buy: '',
+  },
+
+  // Contract/wallet related (if needed)
+  contracts: {
+    main: '',
+    token: '',
+  },
+
+  // Feature flags
+  features: {
+    darkMode: true,
+    smoothScroll: true,
+  },
+}
+
+export type Config = AppConfig
