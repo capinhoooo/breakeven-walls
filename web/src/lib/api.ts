@@ -51,3 +51,28 @@ async function post<T>(path: string): Promise<T> {
   return body.data as T
 }
 
+export type Ci = [number, number] | null
+
+export interface Estimate {
+  ageDays: number
+  estTrades: number
+  estCredits: number
+  maxCredits: number
+  allowed: boolean
+}
+
+export type TapeKind = 'buy' | 'breakeven_exit' | 'loss_exit' | 'profit_exit' | 'untracked_sell'
+
+export interface TapeEvent {
+  mint: string
+  tx: string
+  wallet: string
+  kind: TapeKind
+  qty: number
+  priceUsd: number
+  volumeUsd: number | null
+  basis: number | null
+  vsBasis: number | null
+  at: string
+}
+
