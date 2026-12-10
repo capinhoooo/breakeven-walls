@@ -56,3 +56,28 @@ export const formatNumberToKMB = (num: number): string => {
   }
 }
 
+export interface FormatOptions {
+  round?: boolean
+  exactDecimals?: boolean
+  maxDecimals?: number
+  defaultDecimals?: number
+  humanize?: boolean
+  humanizeThreshold?: number
+}
+
+const formatNumeral = (value: number, formatStr: string): string => {
+  if (formatStr === '0.[00]a') {
+    if (value >= 1_000_000_000) {
+      return `${(value / 1_000_000_000).toFixed(2).replace(/\.?0+$/, '')}b`
+    }
+    if (value >= 1_000_000) {
+      return `${(value / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}m`
+    }
+    if (value >= 1_000) {
+      return `${(value / 1_000).toFixed(2).replace(/\.?0+$/, '')}k`
+    }
+    return value.toString()
+  }
+  return value.toString()
+}
+
