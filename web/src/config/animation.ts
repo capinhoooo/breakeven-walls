@@ -38,3 +38,25 @@ export const SPRING_CONTENT_ENTRY = {
   mass: 1,
 } as Transition;
 
+type TransitionName =
+  | "SPRING_SMOOTH_ONE"
+  | "SPRING_BOUNCE_ONE"
+  | "SPRING_SMOOTH_TWO"
+  | "SPRING_SMOOTH_SLIDE"
+  | "SPRING_CONTENT_ENTRY";
+
+export const getTransitionConfig = (type: TransitionName) => {
+  switch (type) {
+    case "SPRING_SMOOTH_ONE":
+      return SPRING_SMOOTH_ONE;
+    case "SPRING_BOUNCE_ONE":
+      return SPRING_BOUNCE_ONE;
+    case "SPRING_SMOOTH_TWO":
+      return SPRING_SMOOTH_TWO;
+    case "SPRING_SMOOTH_SLIDE":
+      return SPRING_SMOOTH_SLIDE;
+    case "SPRING_CONTENT_ENTRY":
+      return SPRING_CONTENT_ENTRY;
+  }
+};
+
