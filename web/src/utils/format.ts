@@ -31,3 +31,28 @@ export const formatStringToNumericDecimals = (
   return formattedIntegerPart + (parts[1] !== undefined ? `.${parts[1]}` : '')
 }
 
+export const serializeFormattedStringToFloat = (val: string): number => {
+  try {
+    return parseFloat(val.replace(/,/g, ''))
+  } catch {
+    return 0
+  }
+}
+
+export const formatNumberToKMB = (num: number): string => {
+  try {
+    if (num >= 1_000_000_000) {
+      return (num / 1_000_000_000).toFixed(1).replace(/\.0$/, '') + 'B'
+    }
+    if (num >= 1_000_000) {
+      return (num / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M'
+    }
+    if (num >= 1_000) {
+      return (num / 1_000).toFixed(1).replace(/\.0$/, '') + 'K'
+    }
+    return num.toString()
+  } catch {
+    return '-'
+  }
+}
+
