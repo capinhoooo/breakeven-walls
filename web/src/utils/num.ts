@@ -18,3 +18,18 @@ export const fmtX = (v: number | null | undefined, digits = 2) =>
 export const fmtCompact = (v: number | null | undefined) =>
   v == null || !Number.isFinite(v) ? '–' : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v)
 
+/** "$12.3K" style dollars. */
+export const fmtUsd = (v: number | null | undefined) =>
+  v == null || !Number.isFinite(v) ? '–' : v < 1000 ? `$${Math.round(v)}` : `$${fmtCompact(v)}`
+
+/** "+27%" from a ratio of 1.27. */
+export const fmtLift = (ratio: number | null | undefined) =>
+  ratio == null ? '–' : `${ratio >= 1 ? '+' : '−'}${Math.abs((ratio - 1) * 100).toFixed(0)}%`
+
+export const shortAddr = (a: string, n = 4) => `${a.slice(0, n)}…${a.slice(-n)}`
+
+export const fmtDate = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '–'
+
+/** "12.35%" for inline styles: rounded so server and browser render identical attributes (no hydration mismatch). */
+export const cssPct = (v: number) => `${Math.round(v * 100) / 100}%`
