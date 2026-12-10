@@ -29,3 +29,25 @@ const ssrHeaders = createIsomorphicFn()
   })
   .client(async (): Promise<Record<string, string>> => ({}))
 
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, { headers: await ssrHeaders() })
+  const body = (await res.json().catch(() => null)) as {
+    success?: boolean
+    data?: T
+    error?: { code?: string; message?: string }
+  } | null
+  if (!res.ok || !body?.success) {
+    throw new ApiError(body?.error?.message ?? `Request failed (${res.status})`, res.status, body?.error?.code)
+  }
+  return body.data as T
+}
+
+async function post<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, { method: 'POST' })
+  const body = (await res.json().catch(() => null)) as { success?: boolean; data?: T; error?: { code?: string; message?: string } } | null
+  if (!res.ok || !body?.success) {
+    throw new ApiError(body?.error?.message ?? `Request failed (${res.status})`, res.status, body?.error?.code)
+  }
+  return body.data as T
+}
+
