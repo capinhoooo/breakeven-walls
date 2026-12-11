@@ -170,3 +170,32 @@ export default function AnimateComponent({
   )
 }
 
+function getEntryGSAPVars(
+  animation: EntryAnimation
+): [gsap.TweenVars, gsap.TweenVars] {
+  const animations: Record<EntryAnimation, [gsap.TweenVars, gsap.TweenVars]> = {
+    fadeIn: [{ opacity: 0 }, { opacity: 1 }],
+    fadeInUp: [{ y: 40, opacity: 0 }, { y: 0, opacity: 1 }],
+    fadeInDown: [{ y: -40, opacity: 0 }, { y: 0, opacity: 1 }],
+    fadeInLeft: [{ x: -40, opacity: 0 }, { x: 0, opacity: 1 }],
+    fadeInRight: [{ x: 40, opacity: 0 }, { x: 0, opacity: 1 }],
+    scaleIn: [{ scale: 0.9, opacity: 0 }, { scale: 1, opacity: 1 }],
+    slideUp: [{ y: 60, opacity: 0 }, { y: 0, opacity: 1 }],
+  }
+
+  return animations[animation] || animations.fadeInUp
+}
+
+function getExitGSAPVars(animation: ExitAnimation): gsap.TweenVars {
+  const animations: Record<ExitAnimation, gsap.TweenVars> = {
+    fadeOut: { opacity: 0 },
+    fadeOutUp: { y: -40, opacity: 0 },
+    fadeOutDown: { y: 40, opacity: 0 },
+    fadeOutLeft: { x: -40, opacity: 0 },
+    fadeOutRight: { x: 40, opacity: 0 },
+    scaleOut: { scale: 0.9, opacity: 0 },
+    slideDown: { y: 60, opacity: 0 },
+  }
+
+  return animations[animation] || animations.fadeOutDown
+}
