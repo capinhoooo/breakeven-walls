@@ -225,3 +225,29 @@ export interface TokenInfo {
   } | null
 }
 
+export interface Candle {
+  time: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+}
+
+export interface CaseFile {
+  seenAt: string
+  touchedAt: string
+  lo: number
+  hi: number
+  supply: number
+  pctFloat: number
+  holders: number
+  sellers: number
+  tokensSold: number
+  usdSold: number
+  soldShare: number
+  outcome: 'rejected' | 'broken' | 'stalled' | 'untouched'
+  change24h: number | null
+  path: { t: string; c: number }[]
+}
+
