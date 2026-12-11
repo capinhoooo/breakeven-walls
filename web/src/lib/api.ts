@@ -277,3 +277,21 @@ export interface Study {
   snapshots: { id: string; mint: string; sha256: string; attestation: string | null }[]
 }
 
+export interface Report {
+  week: string
+  sha256: string
+  attestation: string | null
+  attestTx: string | null
+  payload: { summary: string[]; generatedAt: string }
+}
+
+export interface Verify {
+  payloadMatches: boolean
+  onchainMatches: boolean | null
+  attestation: string | null
+  attestTx: string | null
+  cluster: string
+  storedSha256: string
+  recomputedSha256: string
+}
+
