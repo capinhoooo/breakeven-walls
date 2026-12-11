@@ -100,3 +100,30 @@ export interface Wall {
   medianAgeDays: number
 }
 
+export interface Bucket {
+  lo: number
+  hi: number
+  wallets: number
+  inProfit: number
+  underwater: number
+}
+
+export interface LeaderRow {
+  mint: string
+  symbol: string | null
+  name: string | null
+  imageUrl: string | null
+  launchpad: string | null
+  firstPoolAt: string | null
+  holderCount: number | null
+  tradeCount: number
+  historyComplete: boolean
+  snapshotId: string | null
+  snapshotAt: string | null
+  coverage: number | null
+  nearestWall: Wall | null
+  strength: number | null
+  livePrice: LivePrice | null
+  nearestSellUsd: number | null
+}
+
