@@ -320,3 +320,34 @@ export interface LaunchEvent {
   at: string
 }
 
+export interface LaunchStats {
+  days: number
+  since: string
+  series: ({ day: string } & Record<LaunchType, number>)[]
+}
+
+export interface HoldersChart {
+  points: [string, number][]
+  source: { path: string; sha256: string }
+}
+
+export const api = {
+  leaderboard: () => get<LeaderRow[]>('/token'),
+  token: (mint: string) => get<TokenInfo>(`/token/${mint}`),
+  walls: (mint: string) => get<WallsSnapshot>(`/token/${mint}/walls`).then(anchorLive),
+  fullWalls: (mint: string) => get<WallsSnapshot>(`/token/${mint}/walls?mode=full`).then(anchorLive),
+  estimate: (mint: string) => get<Estimate>(`/token/${mint}/estimate`),
+  reconstruct: (mint: string) => post<{ state: string; queued: boolean }>(`/token/${mint}/reconstruct`),
+  live: () => get<{ mints: string[]; breakevenBand: number }>('/live'),
+  liveToken: (mint: string) => get<{ recent: TapeEvent[]; stats: TapeStats }>(`/live/${mint}`),
+  ohlcv: (mint: string) => get<{ pool: string | null; dex: string | null; candles: Candle[] }>(`/token/${mint}/ohlcv?tf=hour`),
+  study: () => get<Study>('/reports/study'),
+  report: () => get<Report>('/reports/latest'),
+  verify: (id: string) => get<Verify>(`/snapshot/${id}/verify`),
+  walletBasis: (address: string, mint: string) => get<WalletBasis>(`/wallet/${address}/basis/${mint}`),
+  health: () => get<{ mode: string }>('/health'),
+  holdersChart: (mint: string) => get<HoldersChart>(`/token/${mint}/holders-chart`),
+  launches: (limit = 50) => get<LaunchEvent[]>(`/launches/recent?type=launchpad_graduated&limit=${limit}`),
+  launchStats: (days = 14) => get<LaunchStats>(`/launches/stats?days=${days}`),
+}
+
