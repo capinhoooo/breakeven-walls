@@ -201,3 +201,27 @@ export interface WallsSnapshot {
   basisSources?: { trades: number; transferAtMarket: number; transferInheritedFromSender: number; transferCalls: number }
 }
 
+export interface TokenInfo {
+  token: {
+    mint: string
+    symbol: string | null
+    name: string | null
+    imageUrl: string | null
+    launchpad: string | null
+    firstPoolAt: string | null
+    tradeCount: number
+    holderCount: number | null
+    backfillState: string
+    pools: { address: string; dex: string; name: string; reserveUsd: number }[]
+  } | null
+  snapshots: { id: string; day: string; sha256: string; attestation: string | null; createdAt: string }[]
+  /** A real holder with a short recorded history, for "try a real holder". */
+  sampleHolder?: string | null
+  activity: {
+    pool: string
+    h1: { traders: number | null; buys: number; sells: number } | null
+    h24: { traders: number | null; buys: number; sells: number } | null
+    source: { path: string; sha256: string }
+  } | null
+}
+
