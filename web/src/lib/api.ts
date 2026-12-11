@@ -351,3 +351,26 @@ export const api = {
   launchStats: (days = 14) => get<LaunchStats>(`/launches/stats?days=${days}`),
 }
 
+export const liveStreamUrl = (mint: string) => `${API_URL}/live/${mint}/stream`
+export const ogCardUrl = (mint: string) => `${API_URL}/og/token/${mint}.png`
+export const blinkUrl = (mint: string) =>
+  `https://dial.to/?action=${encodeURIComponent(`solana-action:${API_URL}/api/actions/walls/${mint}`)}&cluster=mainnet`
+export const geckoPoolUrl = (pool: string) => `https://www.geckoterminal.com/solana/pools/${pool}`
+export const explorerAccount = (address: string, cluster = 'devnet') =>
+  `https://explorer.solana.com/address/${address}${cluster === 'mainnet' ? '' : `?cluster=${cluster}`}`
+export const explorerTx = (sig: string, cluster = 'devnet') =>
+  `https://explorer.solana.com/tx/${sig}${cluster === 'mainnet' ? '' : `?cluster=${cluster}`}`
+
+/**
+ * Snapshots freeze the price they were built at. Re-measure walls from the live price so distances stay true:
+ * keeps only walls still above price, distance 0 when price is inside one, nearest first.
+ */
+export function anchorLive(snap: WallsSnapshot): WallsSnapshot {
+  const d = snap.distribution
+  const price = snap.live?.price ?? d.price
+  const walls = d.walls
+    .filter((w) => w.hi > price)
+    .map((w) => ({ ...w, distancePct: Math.max(0, ((w.lo - price) / price) * 100) }))
+    .sort((a, b) => a.distancePct - b.distancePct)
+  return { ...snap, distribution: { ...d, snapshotPrice: d.price, price, walls } }
+}
