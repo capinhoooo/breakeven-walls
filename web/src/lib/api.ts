@@ -251,3 +251,29 @@ export interface CaseFile {
   path: { t: string; c: number }[]
 }
 
+export interface Study {
+  tokens: number
+  ratio: number
+  ci: Ci
+  touches: number
+  touchSells: number
+  wallets: number
+  schedule: ScheduleBin[]
+  placebo: { up25: number | null; down20: number | null }
+  excessOverPlacebo: { ratio: number | null; ci: Ci; tokensAbove1: number }
+  jumpAtBreakEven: { ratio: number | null; ci: Ci }
+  wallTest: {
+    ratio: number | null
+    ci: Ci
+    tokens: number
+    wall: { rejected: number; resolved: number; rate: number }
+    thin: { rejected: number; resolved: number; rate: number }
+  } | null
+  supplySold?: { touch: number; under: number; tokens: number; ratio: number | null; ci: Ci } | null
+  featuredCase?: { mint: string; symbol: string | null; baseline: number | null; case: CaseFile } | null
+  perToken: { mint: string; symbol: string | null; ratio: number | null; ci: Ci; enough: boolean; touches: number }[]
+  excluded: { mint: string; symbol: string | null; reason: string }[]
+  gate: { minCompared: number; minValidatedShare: number }
+  snapshots: { id: string; mint: string; sha256: string; attestation: string | null }[]
+}
+
