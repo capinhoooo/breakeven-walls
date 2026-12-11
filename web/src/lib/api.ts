@@ -295,3 +295,28 @@ export interface Verify {
   recomputedSha256: string
 }
 
+export interface WalletBasis {
+  address: string
+  mint: string
+  ours: { qty: number; basis: number; buys: number; sells: number; firstBuyAt: string | null } | null
+  basis: number | null
+  basisSource: string
+  price: number
+  /** Share of tracked supply whose cost basis is above this wallet's. */
+  deeperPct: number | null
+  snapshotId: string | null
+}
+
+export type LaunchType = 'launchpad_new' | 'launchpad_graduated' | 'dex_new'
+
+export interface LaunchEvent {
+  type: LaunchType
+  mint: string
+  name: string | null
+  symbol: string | null
+  pool: string | null
+  fromPool: string | null
+  imageUrl: string | null
+  at: string
+}
+
