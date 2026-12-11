@@ -127,3 +127,21 @@ export interface LeaderRow {
   nearestSellUsd: number | null
 }
 
+export interface ScheduleBin {
+  binPct: number
+  sellRate: number
+  walletDays: number
+  sells?: number
+}
+
+export interface Strength {
+  ratio: number | null
+  ci: Ci
+  enough: boolean
+  reason: string | null
+  touches: number
+  wallets: number
+  schedule: ScheduleBin[]
+  placebo: { up25: number | null; down20: number | null }
+}
+
