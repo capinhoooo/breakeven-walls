@@ -49,3 +49,124 @@ interface AnimateComponentProps {
   staggerDelay?: number
 }
 
+/**
+ * AnimateComponent - GSAP-powered entrance and exit animations
+ *
+ * @example
+ * // Basic usage
+ * <AnimateComponent>
+ *   <h1>Hello World</h1>
+ * </AnimateComponent>
+ *
+ * @example
+ * // Scroll-triggered animation
+ * <AnimateComponent onScroll entry="fadeInUp" delay={200}>
+ *   <Card />
+ * </AnimateComponent>
+ */
+export default function AnimateComponent({
+  entry = 'fadeInUp',
+  exit = 'fadeOutDown',
+  ease = 'power3.out',
+  duration = 800,
+  delay = 0,
+  className,
+  children,
+  onScroll = false,
+  threshold = 0.2,
+  rootMargin = '-10%',
+  resetOnLeave = false,
+}: AnimateComponentProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [isInView, setIsInView] = useState(!onScroll)
+  const hasAnimated = useRef(false)
+
+  // Convert ms to s for GSAP
+  const durationInSec = duration / 1000
+  const delayInSec = delay / 1000
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+
+    // Immediately hide the element before it paints
+    gsap.set(el, { autoAlpha: 0 })
+
+    if (onScroll) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && !hasAnimated.current) {
+              setIsInView(true)
+              if (!resetOnLeave) {
+                hasAnimated.current = true
+              }
+            } else if (!entry.isIntersecting && resetOnLeave) {
+              setIsInView(false)
+              hasAnimated.current = false
+            }
+          })
+        },
+        {
+          threshold,
+          rootMargin,
+        }
+      )
+
+      observer.observe(el)
+      return () => observer.disconnect()
+    }
+
+    return undefined
+  }, [onScroll, threshold, rootMargin, resetOnLeave])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || !isInView) return
+
+    // Animate entry
+    const [fromVars, toVars] = getEntryGSAPVars(entry)
+    const tl = gsap.timeline()
+
+    tl.fromTo(
+      el,
+      { ...fromVars, autoAlpha: 0 },
+      {
+        ...toVars,
+        autoAlpha: 1,
+        ease,
+        duration: durationInSec,
+        delay: delayInSec,
+      }
+    )
+
+    // Cleanup animation on unmount
+    return () => {
+      if (onScroll && !resetOnLeave) return // Don't animate exit if scroll-triggered and not resetting
+
+      const exitVars = getExitGSAPVars(exit)
+      gsap.to(el, {
+        ...exitVars,
+        ease,
+        duration: durationInSec,
+        delay: delayInSec,
+      })
+    }
+  }, [
+    isInView,
+    entry,
+    exit,
+    ease,
+    durationInSec,
+    delayInSec,
+    onScroll,
+    resetOnLeave,
+  ])
+
+  return (
+    <div ref={containerRef} className={cnm(className)}>
+      {children}
+    </div>
+  )
+}
+
