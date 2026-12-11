@@ -76,3 +76,27 @@ export interface TapeEvent {
   at: string
 }
 
+export interface TapeStats {
+  since: string
+  buys: number
+  sells: number
+  breakevenExits: number
+  breakevenExitQty: number
+  trackedSells: number
+}
+
+export interface LivePrice {
+  price: number
+  at: string
+}
+
+export interface Wall {
+  lo: number
+  hi: number
+  supply: number
+  wallets: number
+  pctFloat: number
+  distancePct: number
+  medianAgeDays: number
+}
+
