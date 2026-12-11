@@ -145,3 +145,59 @@ export interface Strength {
   placebo: { up25: number | null; down20: number | null }
 }
 
+export interface Validation {
+  compared: number
+  within2pct: number
+  netWithin2pct?: number
+}
+
+export interface WallsSnapshot {
+  id: string
+  sha256: string
+  attestation: string | null
+  historyComplete?: boolean
+  mint: string
+  /** full: rebuilt from every trade. sampled: quick view from top holders' CoinGecko cost data. */
+  mode: 'full' | 'sampled'
+  generatedAt: string
+  /** Sampled only: null when CoinGecko returned no holder rows (token too new to be indexed). */
+  supplyEstimate?: number | null
+  // Full reconstructions only.
+  tradeRange?: { first: string; last: string; count: number }
+  strength?: Strength
+  validation?: Validation | null
+  wallTest?: {
+    decisions: number
+    wall: Record<'rejected' | 'broken' | 'stalled' | 'untouched', number>
+    thin: Record<'rejected' | 'broken' | 'stalled' | 'untouched', number>
+    caseFiles?: CaseFile[]
+  } | null
+  /** Expected selling if price reaches each wall, from this token's measured break-even sell share. */
+  sellPressure?: {
+    share: number
+    shareCi: Ci
+    baseline: number | null
+    periodHours: number
+    walls: { lo: number; hi: number; usd: number; usdCi: Ci }[]
+  } | null
+  /** Live price from CoinGecko, outside the attested payload. Null when the upstream call failed. */
+  live?: LivePrice | null
+  completeness?: { complete: boolean; medianRatio: number | null; daysCompared: number } | null
+  distribution: {
+    price: number
+    /** Price the snapshot was built at; `price` is re-anchored to the live price when one is known. */
+    snapshotPrice: number
+    float: number
+    coverage: number
+    inProfit: number
+    underwater: number
+    walls: Wall[]
+    buckets: Bucket[]
+    supplyToClear: { price: number; supply: number; pctFloat: number }[]
+  }
+  reconciliation?: { holders: number; geckoTerminalHolders?: number; balancesSumToSupply?: boolean }
+  sources: { path: string; sha256: string; fetchedAt: string }[]
+  balanceSource?: string
+  basisSources?: { trades: number; transferAtMarket: number; transferInheritedFromSender: number; transferCalls: number }
+}
+
