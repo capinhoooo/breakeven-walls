@@ -508,3 +508,117 @@ function WalletCheck({
   )
 }
 
+function Proof({ snap }: { snap: WallsSnapshot }) {
+  const verify = useQuery({ ...verifyQuery(snap.id), enabled: false })
+  const [copied, setCopied] = useState(false)
+  const v = snap.validation
+  const share = v ? (v.netWithin2pct ?? v.within2pct) / v.compared : null
+
+  return (
+    <section className="mt-4 grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
+      <Card>
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em]">
+          <ShieldCheck className="size-5 text-emerald" /> Proof on Solana
+        </h2>
+        <p className="mt-1 text-sm text-muted">
+          This snapshot’s SHA-256 is attested on Solana devnet. Recompute it to
+          check nothing changed.
+        </p>
+        <button
+          type="button"
+          onClick={() =>
+            navigator.clipboard
+              .writeText(snap.sha256)
+              .then(() => setCopied(true))
+          }
+          className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-left font-mono text-xs text-night/80"
+        >
+          <span className="truncate">{snap.sha256}</span>
+          {copied ? (
+            <Check className="size-4 shrink-0 text-emerald" />
+          ) : (
+            <Copy className="size-4 shrink-0 text-faint" />
+          )}
+        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => verify.refetch()}
+            className={buttonClass('primary', 'h-10 px-5 text-sm')}
+          >
+            {verify.isFetching ? 'Checking…' : 'Verify now'}
+          </button>
+          {snap.attestation && (
+            <a
+              href={explorerAccount(snap.attestation)}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass('soft', 'h-10 px-5 text-sm')}
+            >
+              Attestation <ArrowUpRight className="size-4" />
+            </a>
+          )}
+        </div>
+        {verify.data && (
+          <ul className="mt-4 space-y-1.5 text-sm">
+            <CheckRow
+              ok={verify.data.payloadMatches}
+              text="Stored data matches its hash"
+            />
+            <CheckRow
+              ok={verify.data.onchainMatches === true}
+              text={
+                verify.data.onchainMatches == null
+                  ? 'Not attested yet'
+                  : 'Hash matches the on-chain attestation'
+              }
+            />
+          </ul>
+        )}
+        {verify.isError && (
+          <p className="mt-3 text-sm text-coral">{verify.error.message}</p>
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-semibold tracking-[-0.02em]">
+          Data quality
+        </h2>
+        <dl className="mt-4 space-y-3 text-sm">
+          <Row
+            k="Matches CoinGecko top traders"
+            v={
+              v && share != null
+                ? `${Math.round(share * v.compared)} of ${v.compared} within 2%`
+                : '–'
+            }
+            good={share != null && share >= 0.8}
+          />
+          <Row
+            k="Daily volume vs pool candles"
+            v={
+              snap.completeness?.medianRatio != null
+                ? `${(snap.completeness.medianRatio * 100).toFixed(0)}% median`
+                : '–'
+            }
+            good={
+              snap.completeness?.medianRatio != null &&
+              snap.completeness.medianRatio >= 0.9
+            }
+          />
+          <Row
+            k="Holders reconciled"
+            v={
+              snap.reconciliation
+                ? `${snap.reconciliation.holders} wallets`
+                : '–'
+            }
+            good={snap.reconciliation?.balancesSumToSupply}
+          />
+          <Row k="Snapshot taken" v={fmtDate(snap.generatedAt)} />
+        </dl>
+      </Card>
+    </section>
+  )
+}
+
