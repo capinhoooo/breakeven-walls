@@ -381,3 +381,37 @@ function TokenPage() {
   )
 }
 
+// supplyToClear is cumulative from the snapshot price, so subtract what live price has already passed.
+function clearedBy(snap: WallsSnapshot, mult: number): number {
+  const d = snap.distribution
+  const upTo = (target: number) => {
+    let pct = 0
+    for (const p of d.supplyToClear) {
+      if (p.price > target) break
+      pct = p.pctFloat
+    }
+    return pct
+  }
+  return Math.max(0, upTo(d.price * mult) - upTo(d.price))
+}
+
+function Metric({
+  label,
+  value,
+  hint,
+}: {
+  label: string
+  value: string
+  hint: string
+}) {
+  return (
+    <div className="min-w-0 rounded-3xl bg-wash p-4 md:p-5">
+      <p className="text-[13px] text-muted md:text-sm">{label}</p>
+      <p className="mt-2 font-display text-[24px] leading-none font-semibold tracking-[-0.04em] break-words tnum md:text-[30px]">
+        {value}
+      </p>
+      <p className="mt-2 text-xs text-faint">{hint}</p>
+    </div>
+  )
+}
+
