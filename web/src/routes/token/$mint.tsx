@@ -94,3 +94,290 @@ export const Route = createFileRoute('/token/$mint')({
   component: TokenPage,
 })
 
+function TokenPage() {
+  const { mint } = Route.useParams()
+  const { data: snap } = useQuery(wallsQuery(mint))
+  const { data: info } = useQuery(tokenQuery(mint))
+  const candles = useQuery(ohlcvQuery(mint))
+  const live = useQuery({
+    queryKey: ['live'],
+    queryFn: api.live,
+    staleTime: 60_000,
+    retry: false,
+  })
+  if (!snap) return null
+
+  const t = info?.token
+  const d = snap.distribution
+  // Already re-measured from the live price, nearest first (anchorLive).
+  const upWalls = d.walls
+  const s = snap.strength
+  const full = snap.mode === 'full'
+  const sp = full ? (snap.sellPressure ?? null) : null
+  const onTape = live.data?.mints.includes(mint)
+  // Under 5% of float with a known cost: shares computed from it would read as findings.
+  const noData = d.coverage < 0.05
+
+  return (
+    <Container wide className="pt-28 md:pt-32">
+      <Link
+        to="/"
+        hash="tokens"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted hover:text-night"
+      >
+        <ArrowLeft className="size-4" /> All tokens
+      </Link>
+
+      <div className="flex flex-wrap items-center justify-between gap-6">
+        <div className="flex items-center gap-4">
+          <TokenAvatar
+            src={t?.imageUrl ?? null}
+            symbol={t?.symbol ?? null}
+            size={56}
+          />
+          <div>
+            <h1 className="text-[34px] leading-none font-semibold tracking-[-0.04em] md:text-[44px]">
+              {t?.symbol ?? shortAddr(mint)}
+            </h1>
+            <p className="mt-1.5 text-sm text-muted">
+              {t?.name} · <span className="tnum">{fmtPrice(d.price)}</span> ·{' '}
+              {t?.launchpad ?? 'Solana'}
+            </p>
+            <p className="mt-1 text-xs text-faint">
+              {snap.live
+                ? `Price live from CoinGecko. Holders and walls as of ${fmtDate(snap.generatedAt)}.`
+                : `Price and walls as of ${fmtDate(snap.generatedAt)}.`}
+            </p>
+            {info?.activity?.h24?.traders != null && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-wash px-2.5 py-1 text-xs text-forest tnum">
+                <span className="size-1.5 rounded-full bg-mint" />
+                {info.activity.h24.traders} wallets traded in 24h
+                {info.activity.h1?.traders != null && `, ${info.activity.h1.traders} in the last hour`}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {full && (
+            <>
+              <a
+                href={blinkUrl(mint)}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClass('primary', 'h-10 px-5 text-sm')}
+              >
+                <Sparkles className="size-4" /> My break-even
+              </a>
+              <a
+                href={ogCardUrl(mint)}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClass('soft', 'h-10 px-5 text-sm')}
+              >
+                Share card
+              </a>
+              <EmbedButton mint={mint} />
+            </>
+          )}
+        </div>
+      </div>
+
+      {snap.historyComplete === false && (
+        <p className="mt-6 rounded-2xl bg-sun/25 px-4 py-3 text-sm text-night">
+          This token’s trade history is still loading, so these walls may be out
+          of date.
+        </p>
+      )}
+
+      {!full && (
+        <p className="mt-6 rounded-2xl bg-foam/60 px-4 py-3 text-sm text-forest">
+          {snap.supplyEstimate === null
+            ? 'This token is too new for CoinGecko’s holder index, so there’s no quick view yet. Rebuild it from every trade below: young tokens take seconds.'
+            : <>
+                Quick view: built from CoinGecko’s cost data for this token’s largest holders, not from every trade.
+                {d.coverage < 0.05 && ' Most of those holders have no cost data (often exchanges or pools), so there isn’t enough here to draw walls.'}
+              </>}
+        </p>
+      )}
+
+      {full && !noData && <Verdict symbol={t?.symbol ?? null} wall={upWalls[0] ?? null} sp={sp} />}
+
+      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric
+          label="Underwater supply"
+          value={noData ? 'No data' : fmtPct((d.underwater / d.float) * 100)}
+          hint={
+            noData
+              ? 'Too few holders with a known cost'
+              : snap.live ? 'of float underwater when the walls were measured' : 'of float bought above today’s price'
+          }
+        />
+        <Metric
+          label="Nearest wall"
+          value={
+            noData
+              ? 'No data'
+              : upWalls[0]
+                ? upWalls[0].distancePct < 0.5
+                  ? 'At price'
+                  : `+${fmtPct(upWalls[0].distancePct)}`
+                : 'None'
+          }
+          hint={
+            noData
+              ? 'Needs holders with a known cost'
+              : upWalls[0]
+                ? `${fmtPct(upWalls[0].pctFloat)} of float, ${upWalls[0].wallets} wallets`
+                : 'No big cluster above price'
+          }
+        />
+        {sp ? (
+          // Supply-weighted: tokens sold within 4h of reaching break-even, against holders just below.
+          <Metric
+            label="Sold within 4h at even"
+            value={fmtPct(sp.share * 100)}
+            hint={sp.baseline !== null ? `of their tokens, vs ${fmtPct(sp.baseline * 100)} just below` : 'of their tokens'}
+          />
+        ) : (
+          <Metric
+            label="Sells at break-even"
+            value={!s ? 'Needs rebuild' : s.enough ? fmtX(s.ratio) : 'Too few'}
+            hint={
+              !s
+                ? 'Measured on full reconstructions'
+                : s.enough && s.ci
+                  ? `95% CI ${fmtX(s.ci[0])} to ${fmtX(s.ci[1])}`
+                  : (s.reason ?? 'Not enough touches yet')
+            }
+          />
+        )}
+        <Metric
+          label="Float covered"
+          value={fmtPct(d.coverage * 100)}
+          hint={
+            snap.tradeRange
+              ? `${fmtCompact(snap.tradeRange.count)} trades since ${fmtDate(snap.tradeRange.first)}`
+              : 'Top holders with known cost'
+          }
+        />
+      </div>
+
+      <Card className="mt-4 bg-white p-3 ring-1 ring-line md:p-5">
+        {candles.data ? (
+          <SwipeFrame>
+            <WallChart
+              candles={candles.data.candles}
+              buckets={d.buckets}
+              walls={d.walls}
+              price={d.price}
+              float={d.float}
+            />
+          </SwipeFrame>
+        ) : (
+          <div className="grid h-[360px] place-items-center text-sm text-muted">
+            {candles.isError
+              ? 'Price history is unavailable right now. The walls below are still current.'
+              : 'Loading price history…'}
+          </div>
+        )}
+      </Card>
+      <Attribution className="mt-3 px-1" />
+
+      {!full && <RebuildPanel mint={mint} />}
+      {onTape && <LiveTape mint={mint} />}
+
+      <div
+        className={cnm(
+          'mt-4 grid gap-4 [&>*]:min-w-0',
+          !noData && 'lg:grid-cols-[1.2fr_1fr]',
+        )}
+      >
+        {!noData && (
+          <Card>
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">
+              Supply that breaks even on the way up
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Share of float whose cost sits between today’s price and each
+              level.
+            </p>
+            <div className="mt-6 space-y-4">
+              {[1.1, 1.25, 1.5, 2].map((m) => {
+                const pct = clearedBy(snap, m)
+                return (
+                  <div key={m} className="flex items-center gap-4">
+                    <span className="w-12 text-sm font-medium tnum">
+                      +{Math.round((m - 1) * 100)}%
+                    </span>
+                    <div className="h-2.5 flex-1 rounded-full bg-white">
+                      <div
+                        className="h-full rounded-full bg-mint"
+                        style={{ width: cssPct(Math.min(100, pct * 1.5)) }}
+                      />
+                    </div>
+                    <span className="w-14 text-right text-sm tnum">
+                      {fmtPct(pct)}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </Card>
+        )}
+
+        <WalletCheck mint={mint} symbol={t?.symbol ?? null} price={d.price} sample={info?.sampleHolder ?? null} />
+      </div>
+
+      {upWalls.length > 0 && (
+        <Card className="mt-4">
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">
+            Walls above price
+          </h2>
+          {sp && (
+            <p className="mt-1 text-sm text-muted">
+              In this token’s history, holders sold {fmtPct(sp.share * 100)} of their tokens within {sp.periodHours} hours of price reaching what they paid
+              {sp.baseline !== null && <> (vs {fmtPct(sp.baseline * 100)} when it stayed just below)</>}. Applied to each wall, that’s the selling to expect on
+              arrival. An estimate from history, not a forecast.
+            </p>
+          )}
+          <div className="mt-4 divide-y divide-line">
+            {upWalls.map((w) => {
+              const p = sp?.walls.find((x) => x.lo === w.lo)
+              return (
+              <div
+                key={w.lo}
+                className={cnm('grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 py-3 text-sm sm:gap-2', p ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}
+              >
+                <span className="text-[13px] font-medium whitespace-nowrap tnum sm:text-sm">
+                  {fmtPrice(w.lo)} to {fmtPrice(w.hi)}
+                </span>
+                <span className="text-right text-muted tnum sm:text-left">
+                  {w.distancePct < 0.5
+                    ? 'at price'
+                    : `+${fmtPct(w.distancePct)} away`}
+                </span>
+                <span className="tnum">{fmtPct(w.pctFloat)} of float</span>
+                <span className="hidden text-muted tnum sm:block">
+                  {w.wallets} wallets, held ~{Math.round(w.medianAgeDays)}d
+                </span>
+                {p && (
+                  <span className="text-right tnum sm:text-left" title={p.usdCi ? `95% range ${fmtUsd(p.usdCi[0])} to ${fmtUsd(p.usdCi[1])}` : undefined}>
+                    <span className="font-medium">~{fmtUsd(p.usd)}</span>
+                    <span className="text-muted"> likely sold</span>
+                  </span>
+                )}
+              </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
+      {full && snap.wallTest?.caseFiles && <CaseFiles cases={snap.wallTest.caseFiles} symbol={t?.symbol ?? null} baseline={sp?.baseline ?? null} />}
+      <HoldersCard mint={mint} />
+      {full && <Proof snap={snap} />}
+      <SourcesPanel snap={snap} activity={info?.activity ?? null} />
+    </Container>
+  )
+}
+
