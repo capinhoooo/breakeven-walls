@@ -37,3 +37,32 @@ export function PlaceboBars({ real, down20, up25, dark }: { real: number; down20
   )
 }
 
+/** Sell rate by distance to break-even, in 1% bins. */
+export function ScheduleChart({ schedule }: { schedule: ScheduleBin[] }) {
+  const rows = schedule.filter((b) => b.sellRate != null)
+  const max = Math.max(...rows.map((b) => b.sellRate))
+  const min = Math.min(...rows.map((b) => b.sellRate))
+  const floor = min * 0.85
+  return (
+    <div>
+      <div className="flex h-44 items-end gap-[3px]">
+        {rows.map((b) => (
+          <div key={b.binPct} className="group relative flex h-full flex-1 items-end">
+            <div
+              className={cnm('w-full rounded-t-md transition-colors', b.binPct >= 0 ? 'bg-mint group-hover:bg-emerald' : 'bg-pine/20 group-hover:bg-pine/40')}
+              style={{ height: `${((b.sellRate - floor) / (max - floor)) * 100}%` }}
+            />
+            <div className="pointer-events-none absolute -top-9 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-night px-2 py-1 text-[11px] text-white group-hover:block">
+              {b.binPct >= 0 ? '+' : ''}{b.binPct}%: {(b.sellRate * 100).toFixed(2)}% sold
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-xs text-faint tnum">
+        <span>10% below cost</span>
+        <span className="font-medium text-emerald">break-even</span>
+        <span>10% above</span>
+      </div>
+    </div>
+  )
+}
