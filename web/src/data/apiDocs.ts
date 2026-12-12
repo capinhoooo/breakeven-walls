@@ -380,3 +380,21 @@ export const groups: Group[] = [
   },
 ]
 
+export const errorCodes: [string, number, string][] = [
+  ['INVALID_MINT', 400, 'The mint is not a valid Solana address.'],
+  ['INVALID_ADDRESS', 400, 'A wallet address is not valid.'],
+  ['INVALID_MODE', 400, 'mode must be auto, full or sampled.'],
+  ['INVALID_TIMEFRAME', 400, 'tf must be day or hour.'],
+  ['INVALID_WEEK', 400, 'week must look like 2026-W50.'],
+  ['CARD_TOKEN', 403, 'The personal card link is missing or expired.'],
+  ['NO_FULL_SNAPSHOT', 404, 'No reconstruction exists for this token yet.'],
+  ['TOKEN_NOT_FOUND', 404, 'CoinGecko has no such token.'],
+  ['NOT_FOUND', 404, 'No such route.'],
+  ['TOO_LARGE', 422, 'The token’s history is too big for an on-demand rebuild.'],
+  ['RATE_LIMITED', 429, 'Too many requests from your address; retry after the time in the message.'],
+  ['DAILY_CAP', 429, 'The daily reconstruction limit is used up.'],
+  ['LIVE_PER_IP', 429, 'Too many live streams open from your address.'],
+  ['UPSTREAM_ERROR', 502, 'CoinGecko or Solana did not answer in time.'],
+  ['READ_ONLY', 503, 'The server is serving recorded data only.'],
+  ['LIVE_FULL', 503, 'The live tape is at capacity.'],
+]
