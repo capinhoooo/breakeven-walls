@@ -251,3 +251,31 @@ function HomePage() {
   )
 }
 
+const faq = [
+  ['What is a break-even wall?', 'Every holder has a price at which they’d get their money back. When lots of supply shares roughly the same break-even, that band becomes a wall: a place where many people are waiting to sell without a loss.'],
+  ['How do you know what each wallet paid?', 'We replay the token’s full trade history and keep a running average cost per wallet. For wallets we can’t see trading, we fall back to CoinGecko’s wallet trades and PnL data, and we say which source each number came from.'],
+  ['Do walls predict where price will stop?', 'No, and we checked. In our backtest, price was turned back at walls about as often as at quiet levels. What walls do show is where selling pressure is likely to show up.'],
+  ['Can I check the numbers?', 'Yes. Every snapshot has a SHA-256 hash recorded with the Solana Attestation Service. The study page links each one to Solana Explorer, and the API recomputes the hash on request.'],
+  ['Is this financial advice?', 'No. It’s research on how holders behave. Use it to understand a chart, not as a signal to trade.'],
+] as const
+
+function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
+  return (
+    <div className="text-center">
+      <div className={cnm('font-display text-[36px] font-semibold tracking-[-0.04em] tnum md:text-[44px]', accent ? 'text-emerald' : 'text-night')}>{value}</div>
+      <div className="mt-1 text-sm text-muted">{label}</div>
+    </div>
+  )
+}
+
+function RateBar({ label, rate, muted }: { label: string; rate: number; muted?: boolean }) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <span className="font-display text-2xl font-semibold tracking-[-0.03em] tnum">{(rate * 100).toFixed(0)}%</span>
+      <div className="flex h-40 w-16 items-end overflow-hidden rounded-2xl bg-white">
+        <div className={cnm('w-full rounded-2xl', muted ? 'bg-pine/25' : 'bg-mint')} style={{ height: `${rate * 100}%` }} />
+      </div>
+      <span className="text-sm text-muted">{label}</span>
+    </div>
+  )
+}
