@@ -77,3 +77,18 @@ export function CaseCard({ c: raw, baseline }: { c: CaseFile; baseline: number |
   )
 }
 
+function Fact({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{k}</dt>
+      <dd className="truncate font-medium tnum">{v}</dd>
+    </div>
+  )
+}
+
+// Baseline: share of supply holders just below their cost sell in an ordinary 4h period on this token.
+function pace(share: number, baseline: number | null): string {
+  if (!baseline || baseline <= 0) return '–'
+  const x = share / baseline
+  return x >= 1.1 ? `${x.toFixed(1)}x faster` : x <= 0.9 ? `${(1 / x).toFixed(1)}x slower` : 'about usual'
+}
