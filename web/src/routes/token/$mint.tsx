@@ -415,3 +415,96 @@ function Metric({
   )
 }
 
+function WalletCheck({
+  mint,
+  symbol,
+  price,
+  sample,
+}: {
+  mint: string
+  symbol: string | null
+  price: number
+  sample: string | null
+}) {
+  const [address, setAddress] = useState('')
+  const check = useMutation({
+    mutationFn: (a: string) => api.walletBasis(a, mint),
+  })
+  const valid = BASE58.test(address.trim())
+  const r = check.data
+  const gap = r?.basis ? (r.basis / price - 1) * 100 : null
+
+  return (
+    <Card className="bg-forest text-white">
+      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em]">
+        <Wallet className="size-5 text-mint" /> Where’s your break-even?
+      </h2>
+      <p className="mt-1 text-sm text-foam/70">
+        Paste a wallet to see what it paid for {symbol ?? 'this token'} and how
+        far it is from even.
+      </p>
+      <form
+        className="mt-5 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (valid) check.mutate(address.trim())
+        }}
+      >
+        <input
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Wallet address"
+          spellCheck={false}
+          className="h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-sm text-white outline-none placeholder:text-foam/40 focus:ring-2 focus:ring-mint"
+          aria-label="Wallet address"
+        />
+        <button
+          type="submit"
+          disabled={!valid || check.isPending}
+          className={buttonClass(
+            'mint',
+            'h-11 px-5 text-sm disabled:opacity-50',
+          )}
+        >
+          {check.isPending ? 'Checking…' : 'Check'}
+        </button>
+      </form>
+      {sample && (
+        <button
+          type="button"
+          onClick={() => (setAddress(sample), check.mutate(sample))}
+          className="mt-2 px-1 text-xs text-mint hover:underline"
+        >
+          No wallet handy? Try a real holder ({shortAddr(sample)})
+        </button>
+      )}
+      {check.isError && (
+        <p className="mt-3 text-sm text-sun">{check.error.message}</p>
+      )}
+      {r && (
+        <div className="mt-5 rounded-2xl bg-white/8 p-4 text-sm">
+          {r.basis ? (
+            <>
+              <p className="text-foam/70">Average cost</p>
+              <p className="font-display text-2xl font-semibold tnum">
+                {fmtPrice(r.basis)}
+              </p>
+              <p className="mt-2 text-foam/80">
+                {gap! > 0
+                  ? `Price needs to rise ${fmtPct(gap)} to get back to even.`
+                  : `Already ${fmtPct(-gap!)} in profit.`}
+                {r.deeperPct != null &&
+                  ` ${fmtPct(r.deeperPct, 0)} of tracked supply was bought at a higher price.`}
+              </p>
+            </>
+          ) : (
+            <p className="text-foam/80">
+              This wallet has no position we can price for this token.
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
+
