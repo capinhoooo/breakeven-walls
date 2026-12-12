@@ -40,3 +40,32 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   shellComponent: RootDocument,
 })
 
+function RootDocument({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className="light">
+      <head>
+        <HeadContent />
+      </head>
+      <body className="bg-paper text-night">
+        <HeroUIProvider>
+          <LenisSmoothScrollProvider />
+          <Chrome>{children}</Chrome>
+        </HeroUIProvider>
+        <Scripts />
+      </body>
+    </html>
+  )
+}
+
+// Embeds render inside other sites' iframes, so they skip the navbar and footer.
+function Chrome({ children }: { children: React.ReactNode }) {
+  const embed = useRouterState({ select: (s) => s.location.pathname.startsWith('/embed/') })
+  if (embed) return <>{children}</>
+  return (
+    <>
+      <Navbar />
+      <main className="min-h-[70vh]">{children}</main>
+      <Footer />
+    </>
+  )
+}
