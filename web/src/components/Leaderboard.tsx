@@ -143,3 +143,16 @@ export default function Leaderboard({ rows }: { rows: LeaderRow[] }) {
   )
 }
 
+const LAUNCHPADS: Record<string, string> = { pumpswap: 'pump.fun', 'pump-fun': 'pump.fun', meteora: 'Meteora', 'meteora-damm-v2': 'Meteora', raydium: 'Raydium', 'raydium-launchlab': 'LaunchLab' }
+
+// "pump.fun · 3 weeks old · 8.1K holders": anchors an unfamiliar ticker.
+function context(r: LeaderRow): string {
+  const parts: string[] = []
+  if (r.launchpad) parts.push(LAUNCHPADS[r.launchpad] ?? r.launchpad)
+  if (r.firstPoolAt) {
+    const days = Math.max(0, Math.floor((Date.now() - new Date(r.firstPoolAt).getTime()) / 86_400_000))
+    parts.push(days < 14 ? `${days}d old` : days < 60 ? `${Math.round(days / 7)} weeks old` : `${Math.round(days / 30)} months old`)
+  }
+  if (r.holderCount) parts.push(`${fmtCompact(r.holderCount)} holders`)
+  return parts.join(' · ')
+}
