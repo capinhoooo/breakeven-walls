@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import { prismaQuery } from '../lib/prisma.ts';
 import { getKeyUsage } from '../lib/coingecko/client.ts';
-import { API_TIER, CREDIT_FLOOR, READ_ONLY, SAS_CLUSTER } from '../config/main-config.ts';
+import { API_TIER, CREDIT_FLOOR, LAUNCH_FEED_ENABLED, READ_ONLY, SAS_CLUSTER, WORKERS_ENABLED } from '../config/main-config.ts';
 
 // Public endpoint: cache the /key call and report only ok/low, never the balance.
 let usageCache: { at: number; value: Awaited<ReturnType<typeof getKeyUsage>> } | null = null;
@@ -26,6 +26,8 @@ export const healthRoutes: FastifyPluginCallback = (app: FastifyInstance, _opts,
         // Where live public data (prices, candles, pools) comes from: paid key, free Demo key, or keyless public API.
         apiTier: API_TIER,
         attestationCluster: SAS_CLUSTER,
+        // The graduation stream needs a paid key (OnchainNewToken WebSocket); without one the page shows recorded events.
+        launchFeed: WORKERS_ENABLED && LAUNCH_FEED_ENABLED && !READ_ONLY ? 'stream' : 'off',
         coingecko: usage.status === 'fulfilled'
           ? { plan: usage.value.plan, credits: usage.value.api_key_remaining < CREDIT_FLOOR ? 'low' : 'ok' }
           : null,
