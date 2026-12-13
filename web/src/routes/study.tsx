@@ -195,3 +195,21 @@ function StudyPage() {
   )
 }
 
+function Result({ tag, value, title, body, tone }: { tag: string; value: string; title: string; body: string; tone: 'yes' | 'maybe' | 'no' }) {
+  return (
+    <div className={cnm('rounded-3xl p-6', tone === 'yes' ? 'bg-night text-white' : 'bg-wash')}>
+      <span
+        className={cnm(
+          'rounded-full px-2.5 py-1 text-xs font-medium',
+          tone === 'yes' ? 'bg-mint text-night' : tone === 'maybe' ? 'bg-sun/60 text-night' : 'bg-white text-night',
+        )}
+      >
+        {tag}
+      </span>
+      <p className={cnm('mt-6 font-display text-[44px] leading-none font-semibold tracking-[-0.045em] tnum', tone === 'yes' ? 'text-mint' : 'text-night')}>{value}</p>
+      <p className="mt-3 font-medium">{title}</p>
+      <p className={cnm('mt-1 text-sm leading-relaxed', tone === 'yes' ? 'text-foam/70' : 'text-muted')}>{body}</p>
+    </div>
+  )
+}
+
