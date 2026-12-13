@@ -214,3 +214,21 @@ sequenceDiagram
 
 CoinGecko data is the input to every number on the site. Each response that feeds a snapshot is hashed and listed in the snapshot's `sources`, and the token page shows which endpoint produced which number. Walls, scores and labels are computed by Break-Even Walls, and the UI says so next to the attribution.
 
+| Endpoint | What we use it for | Code |
+|-|-|-|
+| `GET /onchain/networks/solana/tokens/{mint}/trades/range` | Every trade since launch, in 30-day windows with cursors, split adaptively. The basis of each wallet's cost | [`onchain.ts:37`](backend/src/lib/coingecko/onchain.ts#L37), [`trades.ts:100`](backend/src/lib/walls/trades.ts#L100) |
+| `GET /onchain/networks/solana/tokens/{mint}/top_traders` | Validation gate: our net position for the top traders must match (80% within 2%) | [`onchain.ts:147`](backend/src/lib/coingecko/onchain.ts#L147), [`report.ts:55`](backend/src/lib/walls/report.ts#L55) |
+| `GET /onchain/networks/solana/tokens/{mint}/top_holders?include_pnl_details=true` | Quick view for any mint in seconds, before a full rebuild | [`onchain.ts:121`](backend/src/lib/coingecko/onchain.ts#L121), [`sampled.ts:23`](backend/src/lib/walls/sampled.ts#L23) |
+| `GET /onchain/networks/solana/wallets/{w}/transfers` | Tokens that moved between wallets inherit the sender's cost | [`transferBasis.ts:72`](backend/src/lib/walls/transferBasis.ts#L72) |
+| `GET /onchain/networks/solana/wallets/{w}/trades`, `GET /onchain/wallets/{w}/pnl` | Personal break-even for a wallet on a token we have not rebuilt | [`onchain.ts:239`](backend/src/lib/coingecko/onchain.ts#L239), [`walletTrades.ts:36`](backend/src/lib/walls/walletTrades.ts#L36) |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | Pools, liquidity, launchpad, first pool date, wallets trading in 24h | [`onchain.ts:99`](backend/src/lib/coingecko/onchain.ts#L99) |
+| `GET /onchain/networks/solana/tokens/{mint}/ohlcv/{tf}` and `/pools/{pool}/ohlcv/{tf}` | Price chart (follows pool migrations); completeness check of our volume against candles | [`onchain.ts:164-189`](backend/src/lib/coingecko/onchain.ts#L164-L189), [`tokenRoutes.ts:202`](backend/src/routes/tokenRoutes.ts#L202) |
+| `GET /onchain/simple/networks/solana/token_price/{mints}` | Price for each snapshot and for alerts (up to 100 mints per call) | [`onchain.ts:204`](backend/src/lib/coingecko/onchain.ts#L204) |
+| `GET /onchain/networks/solana/tokens/{mint}/info`, `/holders_chart` | Metadata, logo, developer wallet, holder count and holder history | [`onchain.ts:77`](backend/src/lib/coingecko/onchain.ts#L77), [`onchain.ts:154`](backend/src/lib/coingecko/onchain.ts#L154) |
+| `GET /onchain/pools/megafilter` | Picking the curated token set by age, liquidity, activity and GT score | `backend/scripts/seed-curated.ts` |
+| WebSocket `OnchainNewToken` | The graduates page: launchpad graduations as they happen, one click from a full rebuild | [`launchFeedWorker.ts:135`](backend/src/workers/launchFeedWorker.ts#L135), [`ws.ts:27`](backend/src/lib/coingecko/ws.ts#L27) |
+| WebSocket `OnchainTrade` | Live tape: each sell tagged against the seller's own cost (at even, at a loss, in profit) | [`liveTapeWorker.ts:102`](backend/src/workers/liveTapeWorker.ts#L102), [`liveTape.ts:56`](backend/src/lib/walls/liveTape.ts#L56) |
+| `GET /key` | Credit guard: backfills pause before the key runs low | [`client.ts:178`](backend/src/lib/coingecko/client.ts#L178) |
+
+**Three access tiers.** One client routes every call by tier, so the site keeps working when a key is missing or runs out. `/health` reports the tier as `apiTier`.
+
