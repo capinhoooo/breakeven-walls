@@ -141,3 +141,43 @@ function Launches() {
   )
 }
 
+function total(s: LaunchStats): number {
+  return s.series.reduce((n, d) => n + d.launchpad_graduated, 0)
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-[132px] rounded-2xl bg-wash px-4 py-3">
+      <p className="font-display text-[28px] leading-none font-semibold tracking-[-0.03em] tnum">{value}</p>
+      <p className="mt-1.5 text-xs text-muted">{label}</p>
+    </div>
+  )
+}
+
+// Daily graduations since the feed started recording; leading empty days are dropped.
+function DailyBars({ stats }: { stats: LaunchStats }) {
+  const first = stats.series.findIndex((d) => d.launchpad_graduated > 0)
+  if (first === -1) return null
+  const days = stats.series.slice(first)
+  const max = Math.max(...days.map((d) => d.launchpad_graduated), 1)
+  const today = new Date().toISOString().slice(0, 10)
+  return (
+    <Card className="mt-8">
+      <p className="text-sm font-medium">Graduations per day (UTC)</p>
+      <div className="mt-4 flex h-28 items-end gap-2">
+        {days.map((d) => (
+          <div key={d.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+            <span className="text-[11px] text-muted tnum">{d.launchpad_graduated.toLocaleString('en-US')}</span>
+            <div
+              className={d.day === today ? 'w-full max-w-12 rounded-md bg-mint/60' : 'w-full max-w-12 rounded-md bg-emerald'}
+              style={{ height: `${Math.max(3, (d.launchpad_graduated / max) * 100)}%` }}
+              title={d.day === today ? 'Today so far' : undefined}
+            />
+            <span className="text-[11px] text-faint tnum">{d.day.slice(5)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-faint">The first day is partial: recording started when the feed was switched on. Today’s bar is still filling.</p>
+    </Card>
+  )
+}
