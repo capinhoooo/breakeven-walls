@@ -1,5 +1,5 @@
 import { prismaQuery } from '../prisma.ts';
-import { ALERTS_ACTIVE, PUBLIC_WEB_URL } from '../../config/main-config.ts';
+import { ALERTS_ACTIVE, PUBLIC_WEB_URL, READ_ONLY } from '../../config/main-config.ts';
 import { tokenPrices } from '../coingecko/onchain.ts';
 import { latestSnapshot } from '../walls/snapshot.ts';
 import { fmtPrice, renderCard, type CardToken } from '../og/render.ts';
@@ -9,7 +9,8 @@ export const ALERT_MIN_WALL_PCT = 3;
 export const APPROACH_PCT = 5;
 const DEDUPE_MS = 24 * 3_600_000;
 // Walls from an old snapshot no longer describe who is underwater.
-const MAX_SNAPSHOT_AGE_MS = 7 * 86_400_000;
+// Without a paid key snapshots stop refreshing; alerts keep running on them and the caption dates the walls.
+const MAX_SNAPSHOT_AGE_MS = (READ_ONLY ? 30 : 7) * 86_400_000;
 
 export type AlertKind = 'wall_approach' | 'wall_break';
 
@@ -98,7 +99,7 @@ function wallDetail(w: AlertWall): string {
 }
 
 /** HTML caption for one alert. All dynamic text is escaped. */
-export function alertCaption(token: CardToken, alert: WallAlert, pressure: SnapView['pressure']): string {
+export function alertCaption(token: CardToken, alert: WallAlert, pressure: SnapView['pressure'], asOf?: Date): string {
   const sym = cleanSymbol(token.symbol);
   const name = sym ? `<b>$${escapeHtml(sym)}</b>` : `<b>${escapeHtml(`${token.mint.slice(0, 4)}...${token.mint.slice(-4)}`)}</b>`;
   const w = alert.wall;
@@ -108,6 +109,7 @@ export function alertCaption(token: CardToken, alert: WallAlert, pressure: SnapV
       ? `${name} is ${pct(alert.distancePct)}% below a wall holding ${pct(w.pctFloat)}% of float (${wallDetail(w)}).`
       : `${name} broke through a wall that held ${pct(w.pctFloat)}% of float (${wallDetail(w)}) and now trades ${pct(alert.distancePct)}% above it.`;
   const lines = [claim, `Price ${fmtPrice(alert.price)}, wall ${band}.`];
+  if (asOf) lines.push(`Walls as of ${asOf.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, price live.`);
   const usd = pressure?.get(w.lo);
   if (alert.kind === 'wall_approach' && usd !== undefined && usd >= 1) {
     lines.push(`If it gets there: about $${compactUsd(usd)} of holder supply is likely to sell within 4 hours, based on how this token's holders sold at break-even before.`);
@@ -123,7 +125,7 @@ export async function deliverAlert(token: CardToken, snap: Snap, alert: WallAler
   const dup = await prismaQuery.alertLog.findFirst({ where: { ...where, createdAt: { gte: new Date(Date.now() - DEDUPE_MS) } }, select: { id: true } });
   if (dup) return null;
 
-  const caption = alertCaption(token, alert, pressure);
+  const caption = alertCaption(token, alert, pressure, snap.day);
   // Claim before sending so a crash after delivery cannot cause a repost.
   const claim = await prismaQuery.alertLog.create({
     data: { ...where, channel: 'telegram', payload: { price: alert.price, distancePct: alert.distancePct, wall: { ...alert.wall }, snapshotId: snap.id } },

@@ -97,8 +97,9 @@ const start = async (): Promise<void> => {
       if (LAUNCH_FEED_ENABLED) startLaunchFeedWorker();
       startLiveTapeWorker().catch((err) => console.error('[LiveTape] start failed:', err));
       startReportWorker();
-      startAlertWorker();
     }
+    // Alerts only need public prices, so they run without a paid key too.
+    if (WORKERS_ENABLED) startAlertWorker();
     await fastify.listen({ port: APP_PORT, host: '0.0.0.0' });
     console.log(`Server started on http://localhost:${APP_PORT}`);
   } catch (error) {
