@@ -57,3 +57,27 @@ In plain terms:
 - **If you write about Solana**, you can embed a live wall chart that stays current after you publish.
 - **Every number can be checked.** Each value on a token page names the CoinGecko endpoint it came from, and each snapshot hash is on Solana.
 
+## What each user gets
+
+| User | Does | Gets |
+|-|-|-|
+| Trader | Opens a token page | The walls above price, the dollars likely to sell at each one, distance from price, and real past cases when price hit a wall |
+| Holder | Pastes a wallet or signs a Blink message | Their own break-even placed on the walls, how much supply is deeper underwater, and a personal share card |
+| Writer or analyst | Embeds `/embed/{mint}` or reads `/study` | A live chart that keeps updating, and a study with method, per-token CIs and exclusions |
+| Builder | Calls the JSON API | Walls, sell pressure, case files, study and verification, no key needed (full reference at `/docs`) |
+| Channel follower | Joins [t.me/breakevenwall](https://t.me/breakevenwall) | An alert with a share card when price approaches a large wall |
+
+## Try it in two minutes
+
+No wallet, no keys. You need `curl` and `jq`. The outputs below were captured on 2026-12-14 against a local backend in keyless mode (`API=http://localhost:3700`); once deployed, point `API` at the public URL.
+
+```bash
+API=http://localhost:3700
+
+# 1. Is it up, and on which CoinGecko access tier?
+curl -s $API/health | jq -c '.data | {db, mode, apiTier}'
+```
+```
+{"db":true,"mode":"read-only (recorded data)","apiTier":"keyless"}
+```
+
