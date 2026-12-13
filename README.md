@@ -172,3 +172,27 @@ sequenceDiagram
 
 ## Live deployment
 
+| What | Where |
+|-|-|
+| Web | Not deployed yet. Target: Vercel, root `web/` (see [Deploy](#deploy)) |
+| API | Not deployed yet. Target: any Docker host with Postgres, `backend/Dockerfile` |
+| SAS program | [`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`](https://explorer.solana.com/address/22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG?cluster=devnet) |
+| SAS credential `BreakEvenWalls` (devnet) | [`6KPWMt2rsXYJ4NEsZkKRc1fySrRM42Zmeg3jXqUq2K4R`](https://explorer.solana.com/address/6KPWMt2rsXYJ4NEsZkKRc1fySrRM42Zmeg3jXqUq2K4R?cluster=devnet) |
+| SAS schema `walls-snapshot` v1 (devnet) | [`86SiopuxKBMis3a5bDxBzVeU6nvnEAXyMyTDEP5CXrw`](https://explorer.solana.com/address/86SiopuxKBMis3a5bDxBzVeU6nvnEAXyMyTDEP5CXrw?cluster=devnet) |
+| Example attestation | [`J5bcwhmP1PAprUjW3SkTZcYuJpYzc1asxHHuSEGR5nio`](https://explorer.solana.com/address/J5bcwhmP1PAprUjW3SkTZcYuJpYzc1asxHHuSEGR5nio?cluster=devnet) |
+| Solana Action | `GET {API}/api/actions/walls/{mint}`, mapped from `{WEB}/token/{mint}` by `{WEB}/actions.json` |
+| Telegram alerts | [t.me/breakevenwall](https://t.me/breakevenwall), bot [@BreakEvenWallBot](https://t.me/BreakEvenWallBot) |
+
+## Live evidence
+
+| Claim | Evidence |
+|-|-|
+| Snapshots are attested on Solana and match their stored payload | Command 4 and 5 in [Try it](#try-it-in-two-minutes); every snapshot in `GET /reports/study` field `snapshots` lists its `sha256` and `attestation` |
+| 37 tokens on the leaderboard, rebuilt from every trade (FIONA alone has 444,849 trades) | `GET /token`, fields `tradeCount`, `historyComplete`, `coverage` |
+| 35 tokens pass validation and full history; 2 are excluded with a reason | `GET /reports/study`, fields `tokens`, `excluded` |
+| 557,762 wallet positions and 12.97M wallet-periods where price reached a break-even | `GET /reports/study`, fields `wallets`, `touches` |
+| The effect is specific to the break-even, not just "closer to even sells more": the real level beats a fake level 20% below by 1.27x (CI 1.20 to 1.36), 27 of 35 tokens agree | `GET /reports/study`, field `excessOverPlacebo` |
+| Walls are not a price ceiling (we publish this) | `GET /reports/study`, field `wallTest`: 318 of 629 wall touches rejected vs 412 of 787 quiet levels |
+| Live price charts work with no CoinGecko key | `GET /token/{mint}/ohlcv?tf=day` returns candles plus `source`: the CoinGecko path that produced them and its SHA-256 |
+| A real alert was delivered to Telegram with a share card | [t.me/breakevenwall](https://t.me/breakevenwall) |
+
