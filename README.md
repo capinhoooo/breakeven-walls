@@ -276,3 +276,29 @@ bun run db:push                      # create tables on a fresh database
 bun run bundle:import                # load the recorded, hash-checked results
 bun run dev
 
+# web on :3200
+cd ../web
+bun install
+cp .env.example .env                 # VITE_API_URL=http://localhost:3700
+bun run dev
+```
+
+Add `COINGECKO_API_KEY` to `backend/.env` for live backfills and streams, and `ATTESTER_SECRET_KEY` (a funded devnet keypair, `bun run sas:keygen`) to attest new snapshots. `bun test` runs the unit tests, and `bun run smoke` checks every surface of a running server end to end.
+
+## Deploy
+
+**Backend** (any Docker host with Postgres, for example Railway): build `backend/Dockerfile`. On start it creates missing tables (`prisma db push`, never with data loss), imports the bundle when the database is empty, then serves. Set `DATABASE_URL`, `JWT_SECRET`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1` and `SSR_SHARED_SECRET`. A CoinGecko key is optional.
+
+**Web** (Vercel builds TanStack Start through the Nitro plugin with no extra config): root `web/`, build `bun run build`, with `VITE_API_URL` and the same `SSR_SHARED_SECRET`.
+
+## If something is down
+
+| Symptom | What to do |
+|-|-|
+| The API does not answer | Attestations are still on Solana: use command 5 in [Try it](#try-it-in-two-minutes) to check any snapshot hash straight from devnet |
+| `/health` says `apiTier: keyless` | Expected without a key. Recorded walls, study and proofs are served from the bundle; charts, pools and prices stay live through GeckoTerminal |
+| A route returns 503 `needs a paid CoinGecko plan` | That endpoint (trades, holders, wallet PnL, megafilter, WebSocket) is paid-only. Set `COINGECKO_API_KEY` |
+| 503 `BUSY` | The visitor lane's daily CoinGecko budget is spent or the rate limiter is full. Try again later; workers are unaffected |
+| 429 `RATE_LIMITED` | Per-visitor rate limit. Wait a minute |
+| A token page has no walls | Only rebuilt tokens have walls. Large tokens like BONK show a panel explaining the tool is built for the long tail |
+
