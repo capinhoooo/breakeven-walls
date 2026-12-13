@@ -367,3 +367,28 @@ Free JSON API, `{ success, error, data }`, no key. The full interactive referenc
 | `GET /api/actions/walls/{mint}` | Solana Action |
 | `GET /live/{mint}/stream` | Live tape (SSE) |
 
+More in [backend/README.md](backend/README.md#api).
+
+## Claims and how to check them
+
+| # | Claim | Check | Result |
+|-|-|-|-|
+| 1 | Holders sell about twice as much supply at their break-even | `curl -s $API/reports/study \| jq .data.supplySold` | ratio 2.08, CI 1.77 to 2.46, 35 tokens |
+| 2 | It is specific to the break-even level | `curl -s $API/reports/study \| jq .data.excessOverPlacebo` | 1.27x vs a fake level 20% below, CI 1.20 to 1.36, 27 of 35 tokens above 1 |
+| 3 | Walls do not stop price | `curl -s $API/reports/study \| jq .data.wallTest` | 0.95x, CI 0.87 to 1.04. We say so on the study page |
+| 4 | Snapshots were not changed after the fact | commands 4 and 5 in [Try it](#try-it-in-two-minutes) | Stored, recomputed and on-chain hashes all match |
+| 5 | Our reconstruction matches CoinGecko | `curl -s $API/token/{mint}/walls \| jq .data.validation` | Share of top traders within 2%; tokens under 80% are excluded |
+| 6 | No look-ahead in case files | [`backtest.ts:74`](backend/src/lib/walls/backtest.ts#L74) | Positions at each decision point are rebuilt from earlier trades only |
+| 7 | The site runs without a key | `curl -s $API/health \| jq .data.apiTier` | `keyless`, with live charts from GeckoTerminal |
+| 8 | Tests pass | `cd backend && bun test` | 24 pass, 0 fail |
+
+## What it costs
+
+| Item | Who pays | Measured |
+|-|-|-|
+| One attestation on devnet | Attester | 5,000 lamports fee plus 1,156,175 lamports rent for the 321-byte account (tx `5WVQNj…dsB1`) |
+| Blink check | The holder | Nothing: a signed message, no transaction |
+| Full rebuild of a non-curated token | Our CoinGecko key | Capped at `RECONSTRUCT_MAX_CREDITS` (3,000 calls by default); `GET /token/{mint}/estimate` gives the estimate first |
+| Visitor requests per day | Our CoinGecko key | Capped at `USER_DAILY_CALLS` (6,000 by default) |
+| WebSocket streams | Our CoinGecko key | 0.1 credit per message, live tape capped at `LIVE_TAPE_MAX_MSGS_PER_DAY` (20,000) |
+
