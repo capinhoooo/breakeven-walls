@@ -345,7 +345,7 @@ export const api = {
   report: () => get<Report>('/reports/latest'),
   verify: (id: string) => get<Verify>(`/snapshot/${id}/verify`),
   walletBasis: (address: string, mint: string) => get<WalletBasis>(`/wallet/${address}/basis/${mint}`),
-  health: () => get<{ mode: string }>('/health'),
+  health: () => get<{ mode: string; apiTier: 'pro' | 'demo' | 'keyless'; launchFeed?: 'stream' | 'off' }>('/health'),
   holdersChart: (mint: string) => get<HoldersChart>(`/token/${mint}/holders-chart`),
   launches: (limit = 50) => get<LaunchEvent[]>(`/launches/recent?type=launchpad_graduated&limit=${limit}`),
   launchStats: (days = 14) => get<LaunchStats>(`/launches/stats?days=${days}`),

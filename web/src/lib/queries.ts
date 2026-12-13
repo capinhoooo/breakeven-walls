@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
 const MIN = 60_000
@@ -16,3 +16,6 @@ export const launchesQuery = queryOptions({ queryKey: ['launches'], queryFn: () 
 export const launchStatsQuery = queryOptions({ queryKey: ['launch-stats'], queryFn: () => api.launchStats(14), staleTime: 5 * MIN })
 export const fullWallsQuery = (mint: string) => queryOptions({ queryKey: ['walls-full', mint], queryFn: () => api.fullWalls(mint), staleTime: 5 * MIN })
 export const healthQuery = queryOptions({ queryKey: ['health'], queryFn: api.health, staleTime: 5 * MIN, retry: false })
+
+/** The graduates page is only worth linking when the backend streams graduations (needs a paid CoinGecko key). */
+export const useGraduatesLive = () => useQuery(healthQuery).data?.launchFeed === 'stream'
