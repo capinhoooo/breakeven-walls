@@ -302,3 +302,50 @@ Add `COINGECKO_API_KEY` to `backend/.env` for live backfills and streams, and `A
 | 429 `RATE_LIMITED` | Per-visitor rate limit. Wait a minute |
 | A token page has no walls | Only rebuilt tokens have walls. Large tokens like BONK show a panel explaining the tool is built for the long tail |
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    WB[Web: token pages, study, graduates, docs]
+    EM[Embeds in articles]
+    BL[Blink clients and wallets]
+    TG[Telegram channel]
+  end
+  subgraph Backend
+    API[Fastify routes]
+    CL[CoinGecko client: tier routing, lanes, budgets]
+    WE[Wall engine: fills, positions, balances, walls]
+    ST[Study and backtest]
+    AT[Attestor]
+    WK[Workers: backfill, snapshot, report, alerts, launch feed, live tape]
+    OG[Share cards]
+    DB[(Postgres)]
+  end
+  subgraph CoinGecko
+    REST[On-chain REST API or GeckoTerminal]
+    WS[WebSocket: OnchainTrade, OnchainNewToken]
+  end
+  subgraph Solana
+    RPC[Mainnet RPC: token accounts]
+    SAS[Attestation Service on devnet]
+  end
+  WB ==> API
+  EM ==> API
+  BL ==> API
+  API ==> CL
+  WK ==> CL
+  CL ==> REST
+  WK ==> WS
+  WK ==> WE
+  WE ==> RPC
+  WE ==> ST
+  WE ==> DB
+  ST ==> DB
+  WK ==> AT
+  AT ==> SAS
+  API ==> SAS
+  API ==> OG
+  WK ==> TG
+```
+
