@@ -440,3 +440,25 @@ CoinGecko API × Superteam, Long Tail hackathon, December 2026. Track: **Analyti
 | CoinGecko attribution wherever data is shown | [`Attribution.tsx`](web/src/components/Attribution.tsx), on every page and embed |
 | No committed keys | `.env` files are gitignored; keys load from the environment only |
 
+**How it maps to the judging criteria.**
+- **Usefulness:** traders, holders and writers get a number they cannot get elsewhere: dollars likely to sell at each level above price.
+- **CoinGecko data at work:** every wall is rebuilt from `trades/range`, validated against `top_traders`, priced with `token_price`, and kept live with both WebSocket streams.
+- **Execution:** runs end to end from this README with no key, and with full power with one.
+- **Solana integration:** mainnet token-account balances, SAS attestations, and a Blink that signs a message.
+- **The track's lens:** the insight is original (break-even selling measured in dollars per wall), checked (placebo levels, validation, no look-ahead), honest (walls do not stop price), and shareable (cards, embeds, Telegram, Blinks).
+
+## Built during the hackathon
+
+Everything here was built from Dec 1, 2026 for this hackathon: the data pipeline, wall engine, study, backtest, attestations, Actions, live tape, alerts and the whole site. The `backend/` and `web/` folders started from two generic in-house starter templates (a Fastify server skeleton and a TanStack Start shell). Neither is a CoinGecko Builder Kit recipe.
+
+## Disclaimers
+
+Research, not financial advice. Walls describe how holders have behaved, not where price will go. Attestations are on Solana devnet. CoinGecko and GeckoTerminal are trademarks of their owners; Break-Even Walls is not affiliated with them.
+
+## License
+
+MIT. The `LICENSE` file is still to be added.
+
+## AI use
+
+Break-Even Walls calls no language model at runtime: every number is computed by code from CoinGecko and Solana data. We built it with Claude Code, with a person choosing the idea, approving the method, holding the keys and deciding what shipped.
