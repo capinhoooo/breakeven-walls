@@ -7,14 +7,18 @@ import { LogoMark } from '@/components/brand/Logo'
 import Leaderboard from '@/components/Leaderboard'
 import Attribution from '@/components/Attribution'
 import { PlaceboBars } from '@/components/charts/StudyCharts'
-import { leaderboardQuery, studyQuery } from '@/lib/queries'
+import { healthQuery, leaderboardQuery, studyQuery, useGraduatesLive } from '@/lib/queries'
 import { fmtCompact, fmtDate, fmtLift, fmtPct, fmtUsd, fmtX } from '@/utils/num'
 import { CaseCard } from '@/components/CaseFiles'
 import { cnm } from '@/utils/style'
 
 export const Route = createFileRoute('/')({
   loader: ({ context }) =>
-    Promise.all([context.queryClient.ensureQueryData(leaderboardQuery), context.queryClient.ensureQueryData(studyQuery)]),
+    Promise.all([
+      context.queryClient.ensureQueryData(leaderboardQuery),
+      context.queryClient.ensureQueryData(studyQuery),
+      context.queryClient.ensureQueryData(healthQuery).catch(() => null),
+    ]),
   component: HomePage,
 })
 
@@ -31,6 +35,14 @@ function HomePage() {
   const { data: rows = [] } = useQuery(leaderboardQuery)
   const { data: study } = useQuery(studyQuery)
   const excess = study?.excessOverPlacebo
+  const health = useQuery(healthQuery).data
+  const graduatesLive = useGraduatesLive()
+  // Without a paid key the walls stop refreshing; say so instead of claiming daily updates.
+  const wallsAt = rows.reduce<string | null>((m, r) => (r.snapshotAt && (!m || r.snapshotAt > m) ? r.snapshotAt : m), null)
+  const freshness =
+    health && health.apiTier !== 'pro' && wallsAt
+      ? `Built for Solana’s long tail · walls as of ${new Date(wallsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, prices live`
+      : 'Built for Solana’s long tail, updated daily'
 
   return (
     <>
@@ -55,7 +67,7 @@ function HomePage() {
         <Container className="relative text-center">
           <AnimateComponent entry="fadeInUp">
             <span className="mb-6 inline-flex items-center gap-2 rounded-full bg-wash px-3 py-1.5 text-[13px] font-medium text-forest">
-              <LogoMark className="h-4" /> Built for Solana’s long tail, updated daily
+              <LogoMark className="h-4" /> {freshness}
             </span>
             <h1 className="mx-auto max-w-[760px] text-[46px] leading-[1.02] font-semibold tracking-[-0.045em] text-balance md:text-[72px]">
               See where holders are waiting to break even.
@@ -211,7 +223,7 @@ function HomePage() {
               ['Validated', 'Our rebuilt positions are compared with CoinGecko’s top traders. Tokens that don’t match are left out of the study.'],
               ['Live tape', 'A WebSocket feed flags sells that land within 5% of the seller’s own break-even, as they happen.'],
               ['Proof on Solana', 'Each snapshot and weekly report is hashed and attested with the Solana Attestation Service.'],
-              ['Fresh graduates', 'Tokens leaving their launchpad stream in from CoinGecko. Open one and its walls are rebuilt from the very first trade.', '/launches'],
+              ['Fresh graduates', 'Tokens leaving their launchpad stream in from CoinGecko. Open one and its walls are rebuilt from the very first trade.', graduatesLive ? '/launches' : ''],
               ['Holder history', 'Holder counts over time from CoinGecko sit next to the walls, so you can see who stayed.'],
             ].map(([t, b, href]) => (
               <div key={t}>
