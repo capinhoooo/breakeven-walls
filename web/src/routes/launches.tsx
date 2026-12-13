@@ -49,13 +49,15 @@ function Launches() {
   const launches = useQuery(launchesQuery)
   const stats = useQuery(launchStatsQuery)
   const now = useNow(15_000)
-  const recorded = useQuery(healthQuery).data?.mode.startsWith('read-only') ?? false
+  const health = useQuery(healthQuery).data
+  const feed = health?.launchFeed ?? (health?.mode.startsWith('read-only') ? 'off' : 'stream')
+  const recorded = feed === 'off'
   const rows = launches.data ?? []
   const lastHour = rows.filter((r) => now - new Date(r.at).getTime() < 3_600_000).length
 
   return (
     <Container wide className="pt-[112px] pb-20">
-      <Eyebrow>Live from the CoinGecko stream</Eyebrow>
+      <Eyebrow>{recorded ? 'Recorded from the CoinGecko stream' : 'Live from the CoinGecko stream'}</Eyebrow>
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div className="max-w-[640px]">
           <H2>Just graduated</H2>
