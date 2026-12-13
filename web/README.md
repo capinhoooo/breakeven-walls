@@ -35,3 +35,31 @@ TanStack Start (React 19, TanStack Router and Query, Tailwind 4, HeroUI, GSAP an
 - The sources panel on each token page lists the CoinGecko endpoint behind each number and its response hash ([`SourcesPanel.tsx`](src/components/SourcesPanel.tsx)).
 - Without a paid key the backend serves recorded walls; the token page and graduates page say so, and live charts still update through GeckoTerminal.
 
+## How Solana shows up
+
+- **Verify.** Each snapshot links to its attestation on Solana Explorer, and `/docs` re-hashes the payload in the browser with Web Crypto ([`canonical.ts:15`](src/lib/canonical.ts#L15)).
+- **Wallet check.** Paste a Solana address, or press "Try a real holder", to place that wallet's cost on the walls ([`$mint.tsx:411`](src/routes/token/$mint.tsx#L411)).
+- **Blinks.** `actions.json` makes token links open the "Show my break-even" Action in any Blink client.
+
+## Run it
+
+```bash
+bun install
+cp .env.example .env      # VITE_API_URL=http://localhost:3700
+bun run dev               # http://localhost:3200
+bun run build             # production build (Nitro output)
+```
+
+| Variable | Notes |
+|-|-|
+| `VITE_API_URL` | Backend URL, baked in at build time |
+| `SSR_SHARED_SECRET` | Server-only. Same value as in `backend/.env`, so server-rendered requests are rate-limited per visitor rather than as one IP |
+
+Deploy on Vercel with root `web/` and build `bun run build`; the Nitro plugin needs no extra config.
+
+## Details worth knowing
+
+- **Security headers.** CSP `frame-ancestors 'none'` on every route except `/embed/*` ([`vite.config.ts`](vite.config.ts)). Nothing with a `VITE_` prefix is secret.
+- **Phone width.** Every page is checked at 390px with no sideways scroll. The price chart keeps a readable width inside a swipeable frame that opens on the latest candles ([`SwipeFrame.tsx`](src/components/charts/SwipeFrame.tsx)).
+- **No hydration drift.** Chart coordinates and inline percentages are rounded so server and browser render the same markup ([`utils/num.ts`](src/utils/num.ts)).
+- **API client.** Typed fetchers and query options in [`lib/api.ts`](src/lib/api.ts) and [`lib/queries.ts`](src/lib/queries.ts).
