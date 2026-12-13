@@ -251,3 +251,35 @@ function ForestPlot({ rows }: { rows: Study['perToken'] }) {
   )
 }
 
+function SnapshotProofs({ study }: { study: Study }) {
+  const symbol = new Map(study.perToken.map((t) => [t.mint, t.symbol]))
+  return (
+    <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {study.snapshots.map((s) => (
+        <div key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-sm">
+          <Link to="/token/$mint" params={{ mint: s.mint }} className="font-medium hover:text-emerald">
+            {symbol.get(s.mint) ?? shortAddr(s.mint)}
+          </Link>
+          {s.attestation ? (
+            <a href={explorerAccount(s.attestation)} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-mono text-xs text-emerald hover:underline">
+              {shortAddr(s.attestation)} <ArrowUpRight className="size-3" />
+            </a>
+          ) : (
+            <span className="text-xs text-faint">pending</span>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const method = [
+  ['Every trade, every pool', 'Full trade history from CoinGecko’s on-chain trades endpoint, across all of a token’s pools, netted per transaction so routed swaps don’t double count.'],
+  ['A cost basis per wallet', 'Average cost from each wallet’s own buys and sells. Tokens received by transfer inherit the sender’s cost, or the market price at the time.'],
+  ['Checked against CoinGecko', 'Our net position for the top traders is compared with CoinGecko’s own numbers. A token needs 80% within 2% to join the study.'],
+  ['4-hour periods', 'For each wallet and each 4-hour period, we note whether price reached its break-even and whether it sold.'],
+  ['A fair comparison', 'Mantel-Haenszel ratios within each period, so busy days don’t swamp quiet ones. Fake levels at -20% and +25% catch the general “close to even” effect.'],
+  ['Honest error bars', 'Confidence intervals come from resampling whole tokens, since wallets in the same token aren’t independent.'],
+  ['A backtest for walls', 'Replayed day by day with no look-ahead: when price first reaches a wall, does it get turned back within 24 hours more often than at a quiet level?'],
+  ['Hashed and attested', 'Each snapshot’s canonical JSON is hashed, and the hash is written to Solana through the Solana Attestation Service.'],
+] as const
