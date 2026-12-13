@@ -218,3 +218,21 @@ function NavLink({ id, active, children }: { id: string; active: boolean; childr
   )
 }
 
+function Guide({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-28 border-b border-line py-12 text-[15px] leading-relaxed text-night/80">
+      <h2 className="mb-4 text-[26px] font-semibold tracking-[-0.035em] text-night">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function Li({ children }: { children: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-mint" />
+      <span>{children}</span>
+    </li>
+  )
+}
+
