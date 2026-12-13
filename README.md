@@ -118,3 +118,39 @@ curl -s https://api.devnet.solana.com -H 'content-type: application/json' \
 ```
 The account is owned by the SAS program `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`, and the hash matches `storedSha256` from command 4.
 
+```bash
+# 6. The Solana Action (Blink) a wallet can open
+curl -s $API/api/actions/walls/9hjBLBrc7WZW2H8UQvBAvG5WiTZotXUv2Bdcn4f4pump | jq -c '{title, label, actions: (.links.actions | length)}'
+```
+```
+{"title":"$DCTY break-even walls","label":"Show my break-even","actions":2}
+```
+
+## The full flow step by step with a real example
+
+The example is $DCTY (`9hjBLBrc7WZW2H8UQvBAvG5WiTZotXUv2Bdcn4f4pump`), the featured case on the home page. Its numbers come from the backtest, which only uses trades from before each moment.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Visitor or wallet
+  participant W as Web (TanStack Start)
+  participant B as Backend (Fastify)
+  participant CG as CoinGecko API
+  participant RPC as Solana mainnet RPC
+  participant SAS as Solana Attestation Service (devnet)
+  B->>CG: trades/range in 30-day windows, every trade since launch
+  B->>CG: pools, token info, top_traders (validation)
+  B->>RPC: every token account of the mint (balances)
+  B->>B: net fills, wallet cost, transfer basis, walls, sell share, backtest
+  B->>SAS: attest SHA-256 of the canonical snapshot
+  U->>W: open /token/{mint}
+  W->>B: walls, OHLCV, holders, case files
+  B->>CG: token OHLCV and pools (live, via GeckoTerminal when keyless)
+  W->>U: verdict, walls with dollars likely sold, case files
+  U->>B: Blink: sign a free message
+  B->>B: verify Ed25519 signature, place wallet on the walls
+  U->>B: GET /snapshot/{id}/verify
+  B->>SAS: read attestation, compare hash
+```
+
