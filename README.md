@@ -287,7 +287,7 @@ Add `COINGECKO_API_KEY` to `backend/.env` for live backfills and streams, and `A
 
 ## Deploy
 
-**Backend** (any Docker host with Postgres, for example Railway): build `backend/Dockerfile`. On start it creates missing tables (`prisma db push`, never with data loss), imports the bundle when the database is empty, then serves. Set `DATABASE_URL`, `JWT_SECRET`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1` and `SSR_SHARED_SECRET`. A CoinGecko key is optional.
+**Backend** (any Docker host with Postgres, for example Railway): build `backend/Dockerfile`. On start it creates missing tables (`prisma db push`, never with data loss), imports the bundle when the database is empty, then serves. Set `DATABASE_URL`, `JWT_SECRET`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1` and `SSR_SHARED_SECRET`. A CoinGecko key is optional. For live alerts in the channel, also set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`: alerts price walls live from CoinGecko, so they run without a key too, and each one dates the walls it uses.
 
 **Web** (Vercel builds TanStack Start through the Nitro plugin with no extra config): root `web/`, build `bun run build`, with `VITE_API_URL` and the same `SSR_SHARED_SECRET`.
 
@@ -457,7 +457,7 @@ Research, not financial advice. Walls describe how holders have behaved, not whe
 
 ## License
 
-MIT. The `LICENSE` file is still to be added.
+MIT, see [LICENSE](LICENSE).
 
 ## AI use
 
