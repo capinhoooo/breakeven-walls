@@ -647,3 +647,24 @@ function Row({ k, v, good }: { k: string; v: string; good?: boolean }) {
   )
 }
 
+function NoSnapshot({ data }: { data?: unknown }) {
+  const { readOnly, mint } = (data ?? {}) as { readOnly?: boolean; mint?: string }
+  if (readOnly && mint) return <NotRebuilt mint={mint} />
+  return (
+    <Container className="pt-40 pb-20 text-center">
+      <img src="/art/magnifier.svg" alt="" className="mx-auto h-24" />
+      <h1 className="mt-6 text-4xl font-semibold tracking-[-0.04em]">
+        {readOnly ? 'Not in the recorded data' : 'We couldn’t find that token'}
+      </h1>
+      <p className="mx-auto mt-3 max-w-md text-muted">
+        {readOnly
+          ? 'This copy runs on recorded data without a CoinGecko key, so only the tokens in the list are available. Add a key to the backend to open any Solana token.'
+          : 'CoinGecko has no Solana token at this address, or it has no pools yet. Check the address, or pick one from the list.'}
+      </p>
+      <Link to="/" hash="tokens" className={buttonClass('primary', 'mt-8')}>
+        Browse tokens
+      </Link>
+    </Container>
+  )
+}
+
