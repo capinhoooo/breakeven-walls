@@ -622,3 +622,28 @@ function Proof({ snap }: { snap: WallsSnapshot }) {
   )
 }
 
+function CheckRow({ ok, text }: { ok: boolean; text: string }) {
+  return (
+    <li
+      className={cnm(
+        'flex items-center gap-2',
+        ok ? 'text-emerald' : 'text-coral',
+      )}
+    >
+      <Check className={cnm('size-4', !ok && 'opacity-30')} /> {text}
+    </li>
+  )
+}
+
+function Row({ k, v, good }: { k: string; v: string; good?: boolean }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted">{k}</dt>
+      <dd className="flex items-center gap-1.5 text-right font-medium tnum">
+        {good && <span className="size-1.5 rounded-full bg-mint" />}
+        {v}
+      </dd>
+    </div>
+  )
+}
+
