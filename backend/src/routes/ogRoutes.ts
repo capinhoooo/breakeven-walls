@@ -41,15 +41,15 @@ export const ogRoutes: FastifyPluginCallback = (app: FastifyInstance, _opts, don
       try {
         const input = await loadCardInput(mint);
         if (!input) return handleNotFoundError(reply, 'Token');
-        const { token, snap } = input;
+        const { token, snap, payload, priceKey } = input;
 
         // Snapshot hash pins the numbers; token metadata is folded in so a rename busts the entry.
-        const key = sha256Hex(`${snap?.sha256 ?? `none:${mint}`}|${token.symbol ?? ''}|${token.name ?? ''}`);
+        const key = sha256Hex(`${snap?.sha256 ?? `none:${mint}`}|${priceKey}|${token.symbol ?? ''}|${token.name ?? ''}`);
         let png = cacheGet(key);
         if (!png) {
           let job = inflight.get(key);
           if (!job) {
-            job = renderCard(snap?.payload ?? null, token).finally(() => inflight.delete(key));
+            job = renderCard(payload, token).finally(() => inflight.delete(key));
             inflight.set(key, job);
           }
           png = await job;
@@ -59,7 +59,7 @@ export const ogRoutes: FastifyPluginCallback = (app: FastifyInstance, _opts, don
         return reply
           .code(200)
           .header('Content-Type', 'image/png')
-          .header('Cache-Control', 'public, max-age=3600')
+          .header('Cache-Control', 'public, max-age=300')
           .header('X-Content-Type-Options', 'nosniff')
           .send(png);
       } catch (err) {
@@ -82,12 +82,12 @@ export const ogRoutes: FastifyPluginCallback = (app: FastifyInstance, _opts, don
         if (!input) return handleNotFoundError(reply, 'Token');
         const b = await walletBasis(address, mint, { walletTrades: true });
         const you = b.basis !== null ? { basis: b.basis, deeperPct: b.deeperPct } : null;
-        const key = sha256Hex(`you|${input.snap?.sha256 ?? `none:${mint}`}|${address}|${you?.basis ?? 'none'}|${input.token.symbol ?? ''}`);
+        const key = sha256Hex(`you|${input.snap?.sha256 ?? `none:${mint}`}|${input.priceKey}|${address}|${you?.basis ?? 'none'}|${input.token.symbol ?? ''}`);
         let png = youCache.get(key);
         if (!png) {
           let job = youInflight.get(key);
           if (!job) {
-            job = renderCard(input.snap?.payload ?? null, input.token, you).finally(() => youInflight.delete(key));
+            job = renderCard(input.payload, input.token, you).finally(() => youInflight.delete(key));
             youInflight.set(key, job);
           }
           png = await job;

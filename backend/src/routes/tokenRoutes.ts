@@ -18,16 +18,53 @@ const RECONSTRUCT_DAILY_CAP = 25;
 
 // A real current holder with a short recorded history, offered as "try a real holder" in the wallet check.
 const sampleCache = new Map<string, { at: number; wallet: string | null }>();
+const samplePending = new Map<string, Promise<string | null>>();
+// The pick aggregates every trade of the token (about 1M rows on big ones), so pages never wait long for it.
+const SAMPLE_MAX_WAIT_MS = 1_500;
+
 async function sampleHolder(mint: string): Promise<string | null> {
   const hit = sampleCache.get(mint);
   if (hit && Date.now() - hit.at < 6 * 3_600_000) return hit.wallet;
+  let job = samplePending.get(mint);
+  if (!job) {
+    job = pickSampleHolder(mint)
+      .catch(() => null)
+      .finally(() => samplePending.delete(mint));
+    samplePending.set(mint, job);
+  }
+  const timeout = new Promise<null>((r) => setTimeout(() => r(null), SAMPLE_MAX_WAIT_MS));
+  return (await Promise.race([job, timeout])) ?? hit?.wallet ?? null;
+}
+
+/** Fills caches for curated tokens in the background, so the first visitor gets live prices and a sample holder. */
+export async function warmTokenCaches(): Promise<void> {
+  const tokens = await prismaQuery.token.findMany({ where: { curated: true }, select: { mint: true } });
+  await livePrices(tokens.map((t) => t.mint));
+  // One at a time: each pick is a heavy aggregate.
+  for (const t of tokens) {
+    await sampleHolder(t.mint);
+    await samplePending.get(t.mint);
+  }
+}
+
+async function pickSampleHolder(mint: string): Promise<string | null> {
   // Prefer a holder still underwater (average buy above today's price): the case the wallet check is for.
   const price = ((await latestSnapshot(mint, 'avg-v1'))?.payload as { distribution?: { price?: number } } | undefined)?.distribution?.price ?? 0;
+  // Candidates: the 50 biggest net buyers in the latest 5,000 trades (likely still holding); each is then totalled
+  // through the (mint, wallet) index, so the cost stays bounded on tokens with a million trades.
   const rows = await prismaQuery.$queryRaw<{ wallet: string }[]>`
-    SELECT wallet FROM "Trade" WHERE mint = ${mint} AND NOT anomalous
-    GROUP BY wallet HAVING COUNT(*) <= 200 AND SUM(qty) > 0
-    ORDER BY (SUM(CASE WHEN qty > 0 THEN qty * "priceUsd" ELSE 0 END) / NULLIF(SUM(CASE WHEN qty > 0 THEN qty ELSE 0 END), 0) > ${price}) DESC,
-      SUM(qty) DESC
+    WITH cand AS (
+      SELECT wallet FROM (SELECT wallet, qty FROM "Trade" WHERE mint = ${mint} AND NOT anomalous ORDER BY ts DESC LIMIT 5000) r
+      GROUP BY wallet HAVING SUM(qty) > 0 ORDER BY SUM(qty) DESC LIMIT 50
+    )
+    SELECT c.wallet FROM cand c
+    CROSS JOIN LATERAL (
+      SELECT COUNT(*) AS n, SUM(qty) AS held,
+        SUM(CASE WHEN qty > 0 THEN qty * "priceUsd" ELSE 0 END) / NULLIF(SUM(CASE WHEN qty > 0 THEN qty ELSE 0 END), 0) AS avg_buy
+      FROM (SELECT qty, "priceUsd" FROM "Trade" t WHERE t.mint = ${mint} AND t.wallet = c.wallet AND NOT t.anomalous LIMIT 201) x
+    ) a
+    WHERE a.n <= 200 AND a.held > 0
+    ORDER BY (a.avg_buy > ${price}) DESC, a.held DESC
     LIMIT 1`;
   const wallet = rows[0]?.wallet ?? null;
   if (sampleCache.size > 500) sampleCache.clear();

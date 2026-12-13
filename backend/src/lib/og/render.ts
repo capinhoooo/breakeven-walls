@@ -4,6 +4,7 @@ import satori from 'satori';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import { prismaQuery } from '../prisma.ts';
 import { latestSnapshot } from '../walls/snapshot.ts';
+import { livePrices, wallsAbove } from '../walls/livePrice.ts';
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -443,19 +444,26 @@ export function renderCard(payload: unknown, token: CardToken, you: CardYou | nu
   return toPng(dataTree(token, d, you && you.basis > 0 && Number.isFinite(you.basis) ? you : null));
 }
 
-/** Loads token and latest snapshot; returns null when the mint is unknown. */
+/** Loads token and latest snapshot, with walls re-measured from the live price so the card matches the page. Null for unknown mints. */
 export async function loadCardInput(mint: string) {
-  const [token, snap] = await Promise.all([
+  const [token, snap, live] = await Promise.all([
     prismaQuery.token.findUnique({ where: { mint }, select: { mint: true, symbol: true, name: true } }),
     latestSnapshot(mint),
+    livePrices([mint]),
   ]);
   if (!token) return null;
-  return { token, snap };
+  const price = live.get(mint)?.price ?? null;
+  const p = snap?.payload as { distribution?: { price?: number; walls?: { lo: number; hi: number }[] } } | null | undefined;
+  const payload =
+    price && p?.distribution?.walls ? { ...p, distribution: { ...p.distribution, price, walls: wallsAbove(p.distribution.walls, price) } } : (snap?.payload ?? null);
+  // Part of the cache key: 3 significant digits, so the card re-renders when the price really moves.
+  const priceKey = price ? price.toPrecision(3) : 'snap';
+  return { token, snap, payload, priceKey };
 }
 
 /** Renders the share card for a mint from its latest snapshot. Returns null for unknown mints. */
 export async function renderTokenCard(mint: string): Promise<Buffer | null> {
   const input = await loadCardInput(mint);
   if (!input) return null;
-  return renderCard(input.snap?.payload ?? null, input.token);
+  return renderCard(input.payload, input.token);
 }

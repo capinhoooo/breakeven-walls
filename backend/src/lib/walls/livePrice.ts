@@ -4,7 +4,9 @@ import { tokenPrices } from '../coingecko/onchain.ts';
 const TTL_MS = 60_000;
 // Pages never wait longer than this; a slower fetch still fills the cache for the next request.
 const MAX_WAIT_MS = 2_500;
-const cache = new Map<string, { price: number; at: number }>();
+// price null = upstream has none; cached too, so unknown mints don't force a refetch on every request.
+const cache = new Map<string, { price: number | null; at: number }>();
+let inflight: Promise<void> | null = null;
 
 export interface LivePrice {
   price: number;
@@ -16,17 +18,21 @@ export async function livePrices(mints: string[]): Promise<Map<string, LivePrice
   const now = Date.now();
   const stale = mints.filter((m) => (cache.get(m)?.at ?? 0) < now - TTL_MS);
   if (stale.length) {
-    const fetched = tokenPrices(stale)
+    // One fetch at a time; concurrent requests wait on it instead of queueing more upstream calls.
+    inflight ??= tokenPrices(stale)
       .then((prices) => {
-        for (const [mint, price] of prices) cache.set(mint, { price, at: Date.now() });
+        const at = Date.now();
+        for (const m of stale) cache.set(m, { price: prices.get(m) ?? cache.get(m)?.price ?? null, at });
       })
-      .catch((err: Error) => console.warn('[LivePrice] fetch failed, serving cached prices:', err.message));
-    await Promise.race([fetched, new Promise((r) => setTimeout(r, MAX_WAIT_MS))]);
+      .catch((err: Error) => console.warn('[LivePrice] fetch failed, serving cached prices:', err.message))
+      .finally(() => (inflight = null));
+    // Stale-while-revalidate: only wait when some mint has never been priced.
+    if (stale.some((m) => !cache.has(m))) await Promise.race([inflight, new Promise((r) => setTimeout(r, MAX_WAIT_MS))]);
   }
   const out = new Map<string, LivePrice>();
   for (const m of mints) {
     const hit = cache.get(m);
-    if (hit) out.set(m, { price: hit.price, at: new Date(hit.at).toISOString() });
+    if (hit?.price != null) out.set(m, { price: hit.price, at: new Date(hit.at).toISOString() });
   }
   return out;
 }

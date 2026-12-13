@@ -9,7 +9,7 @@ import FastifySwagger from '@fastify/swagger';
 import FastifySwaggerUi from '@fastify/swagger-ui';
 import { API_TIER, APP_PORT, TRUST_PROXY_HOPS, CORS_ORIGINS, LAUNCH_FEED_ENABLED, READ_ONLY, WORKERS_ENABLED } from './src/config/main-config.ts';
 
-import { tokenRoutes } from './src/routes/tokenRoutes.ts';
+import { tokenRoutes, warmTokenCaches } from './src/routes/tokenRoutes.ts';
 import { walletRoutes } from './src/routes/walletRoutes.ts';
 import { healthRoutes } from './src/routes/healthRoutes.ts';
 import { snapshotRoutes } from './src/routes/snapshotRoutes.ts';
@@ -102,6 +102,7 @@ const start = async (): Promise<void> => {
     if (WORKERS_ENABLED) startAlertWorker();
     await fastify.listen({ port: APP_PORT, host: '0.0.0.0' });
     console.log(`Server started on http://localhost:${APP_PORT}`);
+    warmTokenCaches().catch((err) => console.warn('[TokenCaches] warmup failed:', err));
   } catch (error) {
     console.log('Error starting server: ', error);
     process.exit(1);
