@@ -213,3 +213,41 @@ function Result({ tag, value, title, body, tone }: { tag: string; value: string;
   )
 }
 
+function ForestPlot({ rows }: { rows: Study['perToken'] }) {
+  const list = rows.filter((r) => r.enough && r.ratio && r.ci).sort((a, b) => b.ratio! - a.ratio!)
+  const lo = 0.5
+  const hi = Math.max(5, ...list.map((r) => r.ci![1]))
+  const x = (v: number) => ((Math.log(Math.max(v, lo)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * 100
+  return (
+    <div className="mt-8 rounded-3xl bg-wash p-4 md:p-6">
+      <div className="relative">
+        <div className="absolute inset-y-0 w-px bg-night/30" style={{ left: `calc(7rem + (100% - 7rem) * ${Math.round(x(1) * 100) / 10000})` }} />
+        {list.map((r) => (
+          <Link
+            key={r.mint}
+            to="/token/$mint"
+            params={{ mint: r.mint }}
+            className="group relative flex h-7 items-center rounded-lg hover:bg-white"
+          >
+            <span className="w-28 shrink-0 truncate pl-2 text-sm text-muted group-hover:text-night">{r.symbol ?? shortAddr(r.mint)}</span>
+            <span className="relative h-full flex-1">
+              <span
+                className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-emerald/35"
+                style={{ left: cssPct(x(r.ci![0])), width: cssPct(x(r.ci![1]) - x(r.ci![0])) }}
+              />
+              <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald ring-2 ring-wash" style={{ left: cssPct(x(r.ratio!)) }} />
+            </span>
+          </Link>
+        ))}
+      </div>
+      <div className="mt-3 flex pl-28 text-xs text-faint tnum">
+        <span className="relative flex-1">
+          {[0.5, 1, 2, 4].map((t) => (
+            <span key={t} className="absolute -translate-x-1/2" style={{ left: cssPct(x(t)) }}>{t}x</span>
+          ))}
+        </span>
+      </div>
+    </div>
+  )
+}
+
