@@ -45,3 +45,154 @@ function useScrollSpy(ids: string[]) {
   return active
 }
 
+const allIds = [...guides.map((g) => g.id), ...groups.flatMap((g) => g.endpoints.map((e) => e.id))]
+
+function DocsPage() {
+  const active = useScrollSpy(allIds)
+
+  return (
+    <Container wide className="pt-28 md:pt-32">
+      <div className="grid gap-10 lg:grid-cols-[220px_1fr]">
+        <aside className="hidden lg:block">
+          <nav className="sticky top-24 max-h-[calc(100vh-7rem)] space-y-6 overflow-y-auto pr-2 pb-10 text-sm" aria-label="Docs">
+            <NavGroup title="Getting started">
+              {guides.map((g) => (
+                <NavLink key={g.id} id={g.id} active={active === g.id}>{g.title}</NavLink>
+              ))}
+            </NavGroup>
+            {groups.map((g) => (
+              <NavGroup key={g.id} title={g.title}>
+                {g.endpoints.map((e) => (
+                  <NavLink key={e.id} id={e.id} active={active === e.id}>
+                    <span className={cnm('w-8 font-mono text-[10px] font-semibold', e.method === 'GET' ? 'text-emerald' : 'text-[#b8862b]')}>{e.method}</span>
+                    {e.title}
+                  </NavLink>
+                ))}
+              </NavGroup>
+            ))}
+          </nav>
+        </aside>
+
+        <div className="min-w-0">
+          <header className="border-b border-line pb-10">
+            <p className="mb-3 text-[13px] font-medium text-emerald">API reference</p>
+            <h1 className="text-[40px] leading-[1.05] font-semibold tracking-[-0.045em] md:text-[56px]">Build on break-even walls.</h1>
+            <p className="mt-4 max-w-[600px] text-[17px] leading-relaxed text-muted">
+              The same data behind this site, as plain JSON: walls for every token we track, the holder study, live trades, and the hashes that prove nothing changed. Free, no key.
+            </p>
+          </header>
+
+          <Guide id="overview" title="Overview">
+            <p>Every endpoint is a simple HTTP call. Point requests at the base URL:</p>
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-night px-4 py-3">
+              <code className="truncate font-mono text-[13px] text-mint">{API_URL}</code>
+              <CopyButton text={API_URL} />
+            </div>
+            <p className="mt-6">Try the first call: the leaderboard of tokens and their nearest walls.</p>
+            <div className="mt-4">
+              <CodeTabs
+                tabs={[
+                  { label: 'cURL', code: `curl '${API_URL}/token'` },
+                  {
+                    label: 'JavaScript',
+                    code: `const res = await fetch('${API_URL}/token')\nconst { data } = await res.json()\n\nfor (const t of data) {\n  console.log(t.symbol, t.nearestWall?.distancePct, t.nearestWall?.pctFloat)\n}`,
+                  },
+                  {
+                    label: 'Python',
+                    code: `import requests\n\ndata = requests.get("${API_URL}/token").json()["data"]\nfor t in data:\n    wall = t["nearestWall"] or {}\n    print(t["symbol"], wall.get("distancePct"), wall.get("pctFloat"))`,
+                  },
+                ]}
+              />
+            </div>
+            <ul className="mt-6 space-y-2">
+              <Li>Prices are in USD. Percentages are 0 to 100. Times are ISO 8601 in UTC.</Li>
+              <Li>A wall is a band of break-even prices holding at least 0.5% of the float, with lo and hi in USD.</Li>
+              <Li>On-chain data comes from CoinGecko’s on-chain API (GeckoTerminal). Please credit it when you show it.</Li>
+            </ul>
+          </Guide>
+
+          <Guide id="responses" title="Responses">
+            <p>JSON endpoints wrap their result in the same envelope, so you can check one field before reading data.</p>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <CodeTabs tabs={[{ label: 'Success', code: `{\n  "success": true,\n  "error": null,\n  "data": { ... }\n}` }]} />
+              <CodeTabs
+                tabs={[
+                  {
+                    label: 'Error',
+                    code: `{\n  "success": false,\n  "error": {\n    "code": "INVALID_MINT",\n    "message": "Invalid Solana mint address"\n  },\n  "data": null,\n  "timestamp": "2026-12-09T13:41:48.551Z"\n}`,
+                  },
+                ]}
+              />
+            </div>
+            <p className="mt-4">
+              The two exceptions follow their own standards: Solana Actions return the Actions spec shapes, and share cards return PNG images.
+            </p>
+          </Guide>
+
+          <Guide id="errors" title="Errors">
+            <p>The HTTP status tells you the kind of problem; error.code tells you exactly which one. Messages never include internals.</p>
+            <div className="mt-4 overflow-hidden rounded-2xl border border-line">
+              {errorCodes.map(([code, status, desc]) => (
+                <div key={code} className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-b border-line px-4 py-3 text-sm last:border-b-0 sm:grid-cols-[190px_56px_1fr]">
+                  <code className="font-mono text-[12.5px] font-medium text-night">{code}</code>
+                  <span className={cnm('font-mono text-[12.5px] tnum sm:order-none', status >= 500 ? 'text-coral' : status >= 429 ? 'text-[#b8862b]' : 'text-emerald')}>
+                    {status}
+                  </span>
+                  <span className="col-span-2 text-muted sm:col-span-1">{desc}</span>
+                </div>
+              ))}
+            </div>
+          </Guide>
+
+          <Guide id="limits" title="Rate limits">
+            <p>
+              Each IP gets 120 requests a minute across the API. Heavier endpoints have their own, lower limit, shown next to the endpoint below. Going over returns
+              <code className="mx-1 rounded bg-wash px-1.5 py-0.5 font-mono text-[13px]">429</code>
+              with a retry-after header; wait that many seconds and try again.
+            </p>
+            <p className="mt-3">Snapshots refresh once a day, so polling walls more often than every few minutes only spends your limit.</p>
+          </Guide>
+
+          <Guide id="verify" title="Verify it yourself">
+            <p>
+              Every snapshot is hashed and the hash is written to Solana. To check one, sort its keys, round numbers to 12 significant digits, hash the result with SHA-256, and
+              compare. The panel below does exactly that in your browser, without trusting our verify endpoint.
+            </p>
+            <VerifyPanel />
+            <div className="mt-4">
+              <CodeTabs
+                tabs={[
+                  {
+                    label: 'JavaScript',
+                    code: `const canonical = (v) =>\n  typeof v === 'number' ? JSON.stringify(Number(v.toPrecision(12)))\n  : v === null || typeof v !== 'object' ? JSON.stringify(v ?? null)\n  : Array.isArray(v) ? \`[\${v.map(canonical).join(',')}]\`\n  : \`{\${Object.keys(v).filter((k) => v[k] !== undefined).sort()\n      .map((k) => \`\${JSON.stringify(k)}:\${canonical(v[k])}\`).join(',')}}\`\n\nconst { data } = await (await fetch('${API_URL}/snapshot/<id>')).json()\nconst bytes = new TextEncoder().encode(canonical(data.payload))\nconst hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]\n  .map((b) => b.toString(16).padStart(2, '0')).join('')\n\nconsole.log(hash === data.sha256) // then compare with the attestation on Solana`,
+                  },
+                ]}
+              />
+            </div>
+          </Guide>
+
+          {groups.map((g) => (
+            <section key={g.id} className="mt-16">
+              <div className="mb-2 rounded-3xl bg-wash px-6 py-5">
+                <h2 className="text-[26px] font-semibold tracking-[-0.035em]">{g.title}</h2>
+                <p className="mt-1 text-[15px] text-muted">{g.intro}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {g.endpoints.map((e) => (
+                    <a key={e.id} href={`#${e.id}`} className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs hover:ring-1 hover:ring-mint">
+                      <MethodBadge method={e.method} />
+                      <span className="font-mono text-night/70">{e.path}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+              {g.endpoints.map((e) => (
+                <EndpointCard key={e.id} e={e} />
+              ))}
+            </section>
+          ))}
+        </div>
+      </div>
+    </Container>
+  )
+}
+
