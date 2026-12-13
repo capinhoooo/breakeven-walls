@@ -392,3 +392,30 @@ More in [backend/README.md](backend/README.md#api).
 | Visitor requests per day | Our CoinGecko key | Capped at `USER_DAILY_CALLS` (6,000 by default) |
 | WebSocket streams | Our CoinGecko key | 0.1 credit per message, live tape capped at `LIVE_TAPE_MAX_MSGS_PER_DAY` (20,000) |
 
+## What is real vs recorded
+
+| Real | Recorded or limited |
+|-|-|
+| Every trade, pool, price and holder count comes from CoinGecko's API | Without a key, walls and the study are served from the recorded bundle (snapshots as of 2026-12-13). The UI labels this |
+| Balances come from Solana mainnet token accounts | Historical holdings in the backtest come from trades only; wallet-to-wallet transfers are not replayed there |
+| Attestations are real devnet transactions you can read from chain | Attestations are on devnet, not mainnet |
+| The study, placebo test and wall test are computed from 557,762 wallet positions | 35 tokens is a curated long-tail sample, not every Solana token |
+| Live charts and prices are fetched live, even keyless | Paid-only features (rebuilds, live tape, graduates stream) need a paid key |
+
+## Security
+
+**Keys.** The CoinGecko key, attester keypair, Telegram token and secrets live only in gitignored `backend/.env`. The web app never sees the CoinGecko key; it talks to our backend only. `.env.example` files hold no real values.
+
+**Threat model.**
+
+| Threat | Control |
+|-|-|
+| A visitor drains the CoinGecko key | Visitor lane with a daily budget, fail-fast 503, per-rebuild call budget, credit floor on paid keys |
+| Rate-limit evasion through spoofed headers | `X-Forwarded-For` is trusted only for `TRUST_PROXY_HOPS`; the web's server-side calls send the visitor IP only with a matching `SSR_SHARED_SECRET` (timing-safe compare); IPv6 bucketed by /64 ([`clientKey.ts`](backend/src/utils/clientKey.ts)) |
+| Forged Blink identity | Ed25519 signature over a server-built message with expiry and HMAC-bound state |
+| Spoofed token names (right-to-left override, zero-width tricks) | Bidi, zero-width and control characters stripped from upstream text |
+| Tampered numbers | SHA-256 of canonical JSON attested on Solana; verify route and in-browser re-hash |
+| Clickjacking | CSP `frame-ancestors 'none'` everywhere except `/embed/*`, which is meant to be framed |
+| Upstream errors leaking internals | Errors map to codes (`BUSY`, `RATE_LIMITED`, `NOT_FOUND`); no stack traces to clients |
+| Shocking images in the graduates feed | Tokens flagged `is_nsfw` by CoinGecko are hidden |
+
