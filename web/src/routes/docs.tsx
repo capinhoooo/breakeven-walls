@@ -196,3 +196,25 @@ function DocsPage() {
   )
 }
 
+function NavGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-2 px-2 text-xs font-medium text-faint">{title}</p>
+      <ul className="space-y-0.5">{children}</ul>
+    </div>
+  )
+}
+
+function NavLink({ id, active, children }: { id: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <li>
+      <a
+        href={`#${id}`}
+        className={cnm('flex items-center rounded-lg px-2 py-1.5 transition-colors', active ? 'bg-foam/60 font-medium text-night' : 'text-muted hover:bg-wash hover:text-night')}
+      >
+        {children}
+      </a>
+    </li>
+  )
+}
+
