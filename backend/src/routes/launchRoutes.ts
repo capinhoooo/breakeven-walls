@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyReply, FastifyRequest } from 'fastify';
 import { prismaQuery } from '../lib/prisma.ts';
 import { handleError } from '../utils/errorHandler.ts';
-import { READ_ONLY } from '../config/main-config.ts';
 import { LAUNCH_EVENT_TYPES, type LaunchEventType } from '../workers/launchFeedWorker.ts';
 
 type RecentQuery = { Querystring: { type?: string; limit?: string } };
@@ -31,11 +30,8 @@ export const launchRoutes: FastifyPluginCallback = (app: FastifyInstance, _opts,
 
     try {
       const events = await prismaQuery.launchEvent.findMany({
-        // CoinGecko flags NSFW names (is_nsfw); live mode also waits for the check. Prisma's `not: true` would drop NULLs, hence OR.
-        where: {
-          ...(type ? { type } : {}),
-          OR: [{ nsfw: false }, ...(READ_ONLY ? [{ nsfw: null }] : [])],
-        },
+        // CoinGecko flags NSFW names (is_nsfw): only tokens that passed the check are shown, with or without a key.
+        where: { ...(type ? { type } : {}), nsfw: false },
         orderBy: { at: 'desc' },
         take: limit,
         select: { type: true, mint: true, name: true, symbol: true, pool: true, fromPool: true, imageUrl: true, at: true },
