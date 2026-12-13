@@ -196,3 +196,21 @@ sequenceDiagram
 | Live price charts work with no CoinGecko key | `GET /token/{mint}/ohlcv?tf=day` returns candles plus `source`: the CoinGecko path that produced them and its SHA-256 |
 | A real alert was delivered to Telegram with a share card | [t.me/breakevenwall](https://t.me/breakevenwall) |
 
+## The stack
+
+| Layer | What | Version |
+|-|-|-|
+| Runtime | Bun | 1.4.4 |
+| API | Fastify, CORS, rate limit, Swagger | fastify 5.6.2, rate-limit 10.3.0 |
+| Data | Postgres 16 via Prisma (pg adapter) | prisma 7.2.0 |
+| Market data | CoinGecko REST (pro, demo or keyless via GeckoTerminal) and WebSocket | API v3, onchain |
+| Solana | `@solana/kit` (RPC, Ed25519 verify), `@solana/attestation` (SAS) | 8.6.0, 2.1.0 |
+| Share cards | satori and resvg (wasm) | 0.64.3, 2.6.2 |
+| Web | TanStack Start, Router, Query, React, Tailwind, HeroUI, GSAP, Lenis | start 1.149.0, react 19.2.3, tailwind 4.1.18 |
+| Build | Vite with the Nitro plugin | vite 7.3.1 |
+| Alerts | Telegram Bot API | |
+
+## How the CoinGecko API is used
+
+CoinGecko data is the input to every number on the site. Each response that feeds a snapshot is hashed and listed in the snapshot's `sources`, and the token page shows which endpoint produced which number. Walls, scores and labels are computed by Break-Even Walls, and the UI says so next to the attribution.
+
