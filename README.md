@@ -419,3 +419,24 @@ More in [backend/README.md](backend/README.md#api).
 | Upstream errors leaking internals | Errors map to codes (`BUSY`, `RATE_LIMITED`, `NOT_FOUND`); no stack traces to clients |
 | Shocking images in the graduates feed | Tokens flagged `is_nsfw` by CoinGecko are hidden |
 
+**Limits, stated plainly.**
+- A wall shows where supply waits to break even, not a price prediction. The backtest shows walls do not stop price.
+- Cost basis is rebuilt from DEX trades. Tokens bought off-DEX or through unusual routes get a transfer basis or stay unknown, and every snapshot reports that share.
+- The attester for new snapshots must be funded on devnet; existing attestations stay valid regardless.
+
+## Submission
+
+CoinGecko API × Superteam, Long Tail hackathon, December 2026. Track: **Analytics, Data & Media**.
+
+| Requirement | Where |
+|-|-|
+| Live app | [Live deployment](#live-deployment) |
+| Public GitHub repo | This repository |
+| Demo video (3 minutes max) | To be added |
+| Setup steps and `.env.example` | [Run locally](#run-locally), [`backend/.env.example`](backend/.env.example), [`web/.env.example`](web/.env.example) |
+| How CoinGecko API is used | [How the CoinGecko API is used](#how-the-coingecko-api-is-used) |
+| How Solana is used | [How Solana is used](#how-solana-is-used) |
+| Two to four screenshots | Top of this README |
+| CoinGecko attribution wherever data is shown | [`Attribution.tsx`](web/src/components/Attribution.tsx), on every page and embed |
+| No committed keys | `.env` files are gitignored; keys load from the environment only |
+
