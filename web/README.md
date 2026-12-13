@@ -17,3 +17,21 @@
 
 TanStack Start (React 19, TanStack Router and Query, Tailwind 4, HeroUI, GSAP and Lenis), server-rendered through Nitro. The web app never calls CoinGecko and never holds a key: every number comes from the Break-Even Walls backend, which gets it from CoinGecko and Solana.
 
+## Pages
+
+| Route | What a visitor sees | Code |
+|-|-|-|
+| `/` | The finding in one line, the leaderboard of walls near price, the featured real case ($DCTY: $588K sold at 7.9x the usual pace) | [`routes/index.tsx`](src/routes/index.tsx), [`Leaderboard.tsx`](src/components/Leaderboard.tsx) |
+| `/token/{mint}` | A plain-English verdict, price chart with walls, walls list with "~$X likely sold", case files, holder history, wallet check, live tape, sources and proof | [`routes/token/$mint.tsx`](src/routes/token/$mint.tsx), [`WallChart.tsx`](src/components/charts/WallChart.tsx), [`CaseFiles.tsx`](src/components/CaseFiles.tsx) |
+| `/study` | The pooled study: supply sold at vs below break-even, placebo levels, the wall test, per-token CIs, exclusions | [`routes/study.tsx`](src/routes/study.tsx), [`StudyCharts.tsx`](src/components/charts/StudyCharts.tsx) |
+| `/launches` | New launchpad graduations with logos, each one click from a full rebuild | [`routes/launches.tsx`](src/routes/launches.tsx) |
+| `/docs` | Full API reference with live "Try it" calls, and an in-browser SHA-256 check against Solana | [`routes/docs.tsx`](src/routes/docs.tsx), [`data/apiDocs.ts`](src/data/apiDocs.ts), [`lib/canonical.ts`](src/lib/canonical.ts) |
+| `/embed/{mint}` | A frameable live wall chart for articles and newsletters | [`routes/embed/$mint.tsx`](src/routes/embed/$mint.tsx), [`EmbedButton.tsx`](src/components/EmbedButton.tsx) |
+| `/actions.json` | Maps `/token/{mint}` to the backend's Solana Action so token links unfurl as Blinks | [`routes/actions[.]json.ts`](src/routes/actions[.]json.ts) |
+
+## How CoinGecko data is shown
+
+- Every page and embed carries the attribution ("On-chain data provided by GeckoTerminal", "Powered by CoinGecko API") and says that walls, scores and labels are computed by Break-Even Walls ([`Attribution.tsx`](src/components/Attribution.tsx)).
+- The sources panel on each token page lists the CoinGecko endpoint behind each number and its response hash ([`SourcesPanel.tsx`](src/components/SourcesPanel.tsx)).
+- Without a paid key the backend serves recorded walls; the token page and graduates page say so, and live charts still update through GeckoTerminal.
+
