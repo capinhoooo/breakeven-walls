@@ -37,3 +37,23 @@ A Solana memecoin chart tells you where price has been. It does not tell you who
 | Across 35 Solana tokens we rebuilt from every trade, holders sell **4.6%** of their tokens within 4 hours when price reaches their cost, against **2.2%** when it sits just below (2.08x, 95% CI 1.77 to 2.46) | `GET /reports/study`, field `supplySold` | 2026-12-13 |
 | The same study shows walls **do not** stop price: price was turned back at 50.6% of walls and 52.4% of quiet levels (0.95x, CI 0.87 to 1.04) | `GET /reports/study`, field `wallTest` | 2026-12-13 |
 
+So a wall is not a ceiling. It is a pile of supply that is likely to be sold into any rally that reaches it. That is the insight, and it is measurable per token in dollars.
+
+## The solution
+
+1. **Rebuild.** For each token, Break-Even Walls pulls every trade since launch from CoinGecko's `trades/range` endpoint, nets them per transaction so routed swaps do not double count, and computes each wallet's moving average cost.
+2. **Reconcile.** Current balances come from Solana itself (every token account of the mint), summed by owner and checked against supply. Pools, bonding curves and burn addresses are removed from the float. Tokens that arrived by transfer inherit the sender's cost.
+3. **Validate.** Our per-wallet totals must match CoinGecko `top_traders` (80% of 20 or more traders within 2%) before a token joins the study. Tokens that fail are listed with the reason.
+4. **Find the walls.** Underwater supply is binned on a log scale above the current price. A wall is a local peak holding at least 0.5% of float.
+5. **Measure.** For every wallet and 4-hour period, did price reach its break-even, and did it sell? Pooled across tokens with confidence intervals from resampling whole tokens, against fake levels 20% below and 25% above cost.
+6. **Price it.** Each wall becomes "about $X likely to sell within 4 hours if price gets there", with a range, from that token's own measured sell share.
+7. **Replay.** A no-look-ahead backtest walks history day by day and saves the biggest real moments when price hit a wall (case files).
+8. **Prove.** Each snapshot is canonical JSON hashed with SHA-256, and the hash is written to the Solana Attestation Service. The browser can recompute the hash and compare it with the chain.
+
+In plain terms:
+
+- **Before you buy a rally**, you can see how many dollars of holder supply are waiting to sell into it, and where.
+- **If you are a holder**, you can paste your wallet (or sign a free message in a Blink) and see where you stand against everyone else.
+- **If you write about Solana**, you can embed a live wall chart that stays current after you publish.
+- **Every number can be checked.** Each value on a token page names the CoinGecko endpoint it came from, and each snapshot hash is on Solana.
+
