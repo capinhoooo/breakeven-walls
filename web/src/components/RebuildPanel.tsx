@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { api } from '@/lib/api'
-import { tokenQuery, wallsQuery } from '@/lib/queries'
+import { tokenQuery, useGraduatesLive, wallsQuery } from '@/lib/queries'
 import { Card, buttonClass } from '@/components/elements/ui'
 import { fmtCompact } from '@/utils/num'
 
@@ -11,6 +11,7 @@ const POLL_MS = 15_000
 /** For tokens we only have a quick view of: estimate a full rebuild and queue it. */
 export default function RebuildPanel({ mint }: { mint: string }) {
   const qc = useQueryClient()
+  const graduatesLive = useGraduatesLive()
   const estimate = useQuery({
     queryKey: ['estimate', mint],
     queryFn: () => api.estimate(mint),
@@ -56,9 +57,11 @@ export default function RebuildPanel({ mint }: { mint: string }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/launches" className={buttonClass('mint', 'h-11 px-5 text-sm')}>
-            Just graduated
-          </Link>
+          {graduatesLive && (
+            <Link to="/launches" className={buttonClass('mint', 'h-11 px-5 text-sm')}>
+              Just graduated
+            </Link>
+          )}
           <Link to="/" hash="tokens" className={buttonClass('ghost', 'h-11 px-5 text-sm')}>
             Tokens we track
           </Link>

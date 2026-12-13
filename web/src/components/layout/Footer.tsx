@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { Logo } from '@/components/brand/Logo'
+import { useGraduatesLive } from '@/lib/queries'
 
 export default function Footer() {
+  const graduatesLive = useGraduatesLive()
   return (
     <footer className="mt-24 border-t border-line">
       <div className="mx-auto grid max-w-[1024px] gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
@@ -15,7 +17,7 @@ export default function Footer() {
           <p className="font-medium text-night">Explore</p>
           <Link to="/" hash="tokens" className="block text-muted hover:text-night">Walls</Link>
           <Link to="/study" className="block text-muted hover:text-night">The study</Link>
-          <Link to="/launches" className="block text-muted hover:text-night">Just graduated</Link>
+          {graduatesLive && <Link to="/launches" className="block text-muted hover:text-night">Just graduated</Link>}
           <Link to="/study" hash="proof" className="block text-muted hover:text-night">Proof on Solana</Link>
         </div>
         <div className="space-y-2 text-sm">
