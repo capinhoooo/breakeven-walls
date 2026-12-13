@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { cnm } from '@/utils/style'
+import { useGraduatesLive } from '@/lib/queries'
 
 const explore = [
   { to: '/', hash: 'tokens', art: '/art/wall.svg', title: 'Walls', badge: '37 tokens', sub: 'Where holders wait to break even' },
@@ -15,9 +16,21 @@ const pill = 'h-8 rounded-full px-4 text-sm font-[450] transition-colors'
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
+  const graduatesLive = useGraduatesLive()
   const [mobile, setMobile] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const closeTimer = useRef<number | undefined>(undefined)
+  // Mouse opens on hover; touch and keyboard still use the click toggle. The delay lets the pointer travel from the button to the panel.
+  const hoverOpen = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return
+    window.clearTimeout(closeTimer.current)
+    setOpen(true)
+  }
+  const hoverClose = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return
+    closeTimer.current = window.setTimeout(() => setOpen(false), 200)
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -33,6 +46,7 @@ export default function Navbar() {
       window.removeEventListener('scroll', onScroll)
       document.removeEventListener('mousedown', onClick)
       document.removeEventListener('keydown', onKey)
+      window.clearTimeout(closeTimer.current)
     }
   }, [])
 
@@ -54,7 +68,10 @@ export default function Navbar() {
           <button
             type="button"
             aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
+            // A pointer click (detail > 0) keeps it open, since hover already opened it; keyboard Enter toggles.
+            onClick={(e) => setOpen((v) => (e.detail > 0 ? true : !v))}
+            onPointerEnter={hoverOpen}
+            onPointerLeave={hoverClose}
             className={cnm(pill, open ? 'bg-foam/70 text-night' : 'text-night/65 hover:bg-wash hover:text-night')}
           >
             Explore
@@ -94,9 +111,9 @@ export default function Navbar() {
       </nav>
 
       {panel && (
-        <div className="mx-auto max-w-[1082px] px-5 pb-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {explore.map((item) => (
+        <div className="mx-auto max-w-[1082px] px-5 pb-4" onPointerEnter={hoverOpen} onPointerLeave={hoverClose}>
+          <div className={cnm('grid gap-3 sm:grid-cols-2', graduatesLive ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+            {explore.filter((item) => graduatesLive || item.to !== '/launches').map((item) => (
               <Link
                 key={item.title}
                 to={item.to}
