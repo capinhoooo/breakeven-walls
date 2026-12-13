@@ -251,3 +251,28 @@ Paid-only paths return a clear 503 instead of failing upstream. Code: [`PUBLIC_P
 - **Solana Actions and Blinks (spec v2.4).** `/api/actions/walls/{mint}` uses the `message` action: the wallet signs a plain message with a 10-minute expiry and HMAC-bound state, the server verifies the Ed25519 signature with `@solana/kit`, and the completed action shows that wallet's own break-even. `actions.json` maps token pages to the Action. Code: [`actionRoutes.ts`](backend/src/routes/actionRoutes.ts).
 - **Wallet check on the site.** Paste any Solana address, or use "Try a real holder", to see that wallet's cost placed on the walls. Code: [`WalletCheck`](web/src/routes/token/$mint.tsx#L411).
 
+## Repo layout
+
+| Folder | What | README |
+|-|-|-|
+| `backend/` | Fastify API, workers, CoinGecko client, wall engine, study, backtest, SAS attestations, Solana Actions, share cards, alerts | [backend/README.md](backend/README.md) |
+| `web/` | TanStack Start site: home, token pages, graduates, study, API docs, embeds | [web/README.md](web/README.md) |
+| `backend/data/bundle.json` | Recorded, hash-checked results (41 tokens, 79 snapshots, the weekly report) so the site runs with no key | |
+| `docs/screenshots/` | README screenshots | |
+| `docker-compose.yml` | Local Postgres 16 | |
+
+## Run locally
+
+Needs [Bun](https://bun.sh) 1.2+ and Docker for Postgres. No CoinGecko key is required.
+
+```bash
+docker compose up -d                 # Postgres on :5432
+
+# backend on :3700
+cd backend
+bun install
+cp .env.example .env                 # set JWT_SECRET to 32+ characters: openssl rand -hex 32
+bun run db:push                      # create tables on a fresh database
+bun run bundle:import                # load the recorded, hash-checked results
+bun run dev
+
