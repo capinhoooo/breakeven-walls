@@ -27,7 +27,7 @@ const cols: { key: SortKey; label: string; className: string }[] = [
 
 export default function Leaderboard({ rows }: { rows: LeaderRow[] }) {
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState<SortKey>('size')
+  const [sort, setSort] = useState<SortKey>('sell')
   const [all, setAll] = useState(false)
 
   const list = useMemo(() => {
