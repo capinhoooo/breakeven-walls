@@ -81,3 +81,21 @@ curl -s $API/health | jq -c '.data | {db, mode, apiTier}'
 {"db":true,"mode":"read-only (recorded data)","apiTier":"keyless"}
 ```
 
+```bash
+# 2. The headline finding, pooled across tokens
+curl -s $API/reports/study | jq -c '.data.supplySold | {touch, under, ratio, ci, tokens}'
+```
+```
+{"touch":0.0458,"under":0.0221,"ratio":2.075,"ci":[1.772,2.459],"tokens":35}
+```
+(Rounded here for reading.) Holders sell 4.6% of their supply within 4 hours when price reaches their cost, against 2.2% just below.
+
+```bash
+# 3. Dollars likely to sell at the two walls nearest price, for $DCTY
+curl -s $API/token/9hjBLBrc7WZW2H8UQvBAvG5WiTZotXUv2Bdcn4f4pump/walls | jq -c '.data.sellPressure.walls[:2][] | {lo, hi, usd}'
+```
+```
+{"lo":0.000892389765991,"hi":0.00137662432479,"usd":4558.23286116}
+{"lo":0.000433297800288,"hi":0.000621828370697,"usd":2044.13994962}
+```
+
