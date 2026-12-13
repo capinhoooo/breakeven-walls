@@ -108,8 +108,9 @@ const enrich = async (): Promise<void> => {
           data: { imageUrl: safeImage(a.image_url), nsfw: a.is_nsfw === true, checkedAt: new Date() },
         });
       } catch (err) {
-        // Not indexed yet: retry for 10 minutes. After that, or on other errors, mark checked without data (stays hidden live).
-        if (err instanceof CoinGeckoError && err.status === 404 && Date.now() - r.at.getTime() < 10 * 60_000) continue;
+        // Not indexed yet, or rate limited: retry for 10 minutes. After that, or on other errors, mark checked without data (stays hidden).
+        const retry = err instanceof CoinGeckoError && [404, 429, 503].includes(err.status);
+        if (retry && Date.now() - r.at.getTime() < 10 * 60_000) continue;
         await prismaQuery.launchEvent.update({ where: { id: r.id }, data: { checkedAt: new Date() } });
       }
     }
