@@ -668,3 +668,30 @@ function NoSnapshot({ data }: { data?: unknown }) {
   )
 }
 
+// One plain-English answer to "what happens if price goes up from here?", from numbers shown below.
+function Verdict({
+  symbol,
+  wall,
+  sp,
+}: {
+  symbol: string | null
+  wall: WallsSnapshot['distribution']['walls'][number] | null
+  sp: WallsSnapshot['sellPressure'] | null
+}) {
+  const name = symbol ? `$${symbol}` : 'This token'
+  const usd = wall && sp ? sp.walls.find((w) => w.lo === wall.lo)?.usd : undefined
+  let text: string
+  if (!wall) {
+    text = `${name} has no wall above its price: the holders still underwater are spread thin, so no single level is crowded with people waiting to break even.`
+  } else {
+    const where = wall.distancePct < 0.5 ? 'right at the current price' : `${fmtPct(wall.distancePct)} above the current price`
+    text = `${fmtPct(wall.pctFloat)} of ${name}’s float breaks even ${where}.`
+    if (sp && usd !== undefined)
+      text += ` On this token, holders sold ${fmtPct(sp.share * 100)} of their tokens within 4 hours of getting their money back, so expect about ${fmtUsd(usd)} of selling if price gets there. Walls don’t stop price on their own, but they tell you how much supply is waiting.`
+  }
+  return (
+    <p className="mt-6 max-w-[760px] text-[16px] leading-snug font-medium tracking-[-0.01em] text-pretty text-night md:text-[19px]">
+      {text}
+    </p>
+  )
+}
