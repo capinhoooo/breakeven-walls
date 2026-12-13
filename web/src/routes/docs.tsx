@@ -236,3 +236,83 @@ function Li({ children }: { children: React.ReactNode }) {
   )
 }
 
+type Step = { label: string; state: 'idle' | 'busy' | 'ok' | 'fail'; detail?: string }
+
+function VerifyPanel() {
+  const [steps, setSteps] = useState<Step[] | null>(null)
+  const [attestation, setAttestation] = useState<string | null>(null)
+
+  const run = async () => {
+    const s: Step[] = [
+      { label: 'Fetch the latest snapshot', state: 'busy' },
+      { label: 'Canonicalize the payload', state: 'idle' },
+      { label: 'SHA-256 in your browser', state: 'idle' },
+      { label: 'Compare with the hash on Solana', state: 'idle' },
+    ]
+    const set = (i: number, patch: Partial<Step>) => {
+      s[i] = { ...s[i]!, ...patch }
+      setSteps([...s])
+    }
+    setSteps([...s])
+    try {
+      const walls = await api.walls(SAMPLE.mint)
+      const snap = await fetch(`${API_URL}/snapshot/${walls.id}`).then((r) => r.json())
+      const payload = snap.data.payload
+      set(0, { state: 'ok', detail: `${walls.id}, ${Object.keys(payload).length} top-level fields` })
+      set(1, { state: 'busy' })
+      const text = canonicalJson(payload)
+      set(1, { state: 'ok', detail: `${new TextEncoder().encode(text).length.toLocaleString()} bytes` })
+      set(2, { state: 'busy' })
+      const hash = await sha256Hex(text)
+      set(2, { state: hash === snap.data.sha256 ? 'ok' : 'fail', detail: hash })
+      set(3, { state: 'busy' })
+      const v = await api.verify(walls.id)
+      setAttestation(v.attestation)
+      set(3, {
+        state: v.onchainMatches ? 'ok' : 'fail',
+        detail: v.onchainMatches ? `Attestation on ${v.cluster} holds the same hash` : 'No matching attestation found',
+      })
+    } catch (err) {
+      const i = s.findIndex((x) => x.state === 'busy')
+      set(i < 0 ? 0 : i, { state: 'fail', detail: err instanceof Error ? err.message : 'Failed' })
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-3xl bg-forest p-5 text-white md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-medium">Check the MUTTS snapshot now</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={run} className={buttonClass('mint', 'h-10 px-5 text-sm')}>
+            {steps ? 'Run again' : 'Verify'}
+          </button>
+          {attestation && (
+            <a href={explorerAccount(attestation)} target="_blank" rel="noreferrer" className={buttonClass('ghost', 'h-10 px-4 text-sm')}>
+              Explorer <ArrowUpRight className="size-4" />
+            </a>
+          )}
+        </div>
+      </div>
+      {steps && (
+        <ol className="mt-5 space-y-3">
+          {steps.map((st, i) => (
+            <li key={st.label} className="flex gap-3">
+              <span
+                className={cnm(
+                  'grid size-6 shrink-0 place-items-center rounded-full text-xs',
+                  st.state === 'ok' ? 'bg-mint text-night' : st.state === 'fail' ? 'bg-coral text-white' : 'bg-white/10 text-foam/60',
+                )}
+              >
+                {st.state === 'ok' ? <Check className="size-3.5" /> : st.state === 'fail' ? <X className="size-3.5" /> : st.state === 'busy' ? <Loader2 className="size-3.5 animate-spin" /> : i + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm">{st.label}</p>
+                {st.detail && <p className="truncate font-mono text-xs text-foam/60">{st.detail}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
