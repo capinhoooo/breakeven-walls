@@ -154,3 +154,21 @@ sequenceDiagram
   B->>SAS: read attestation, compare hash
 ```
 
+1. **Every trade.** The backfill pulled $DCTY's full history through `GET /onchain/networks/solana/tokens/{mint}/trades/range`, split adaptively so busy windows never time out.
+   > Code: [`backfillToken`](backend/src/lib/walls/trades.ts#L235), [`netFills`](backend/src/lib/walls/trades.ts#L50)
+2. **Wallet costs and balances.** Positions were rebuilt per wallet and matched to on-chain balances. Tokens received by transfer got the sender's cost.
+   > Code: [`computePositions`](backend/src/lib/walls/positions.ts#L58), [`scanHolders`](backend/src/lib/solana/holders.ts#L66), [`assignTransferBasis`](backend/src/lib/walls/transferBasis.ts#L72)
+3. **The wall forms.** On Nov 20, 2026, after a run from $0.0000258 to $0.0188 and back down, a wall from $0.00455 to $0.0196 held **58.6% of float**, with **46.5K holders** waiting to get back to even.
+4. **Price arrives.** When price climbed into the wall, **1.1K holders sold $588K** within 4 hours, **7.9x** the usual pace for that token. Price was turned back, and 24 hours later sat 40.8% below the wall.
+   > Code: [`backtestWalls`](backend/src/lib/walls/backtest.ts#L74), [`finishCases`](backend/src/lib/walls/backtest.ts#L166). Live: `GET /reports/study`, field `featuredCase`
+5. **Today's walls in dollars.** The token page turns $DCTY's own measured sell share into "about $4.6K likely to sell" at the nearest wall above price, with a range.
+   > Code: [`sellPressure`](backend/src/lib/walls/snapshot.ts#L174), [`supplyShare`](backend/src/lib/walls/strength.ts#L283)
+6. **Hash and attest.** The snapshot's canonical JSON was hashed and attested on devnet. The attestation account is derived from the hash, so anyone can find it.
+   > Code: [`attestSnapshot`](backend/src/lib/walls/snapshot.ts#L231), [`publishAttestation`](backend/src/lib/solana/attest.ts#L168). Real: attestation [`J5bcwh…5nio`](https://explorer.solana.com/address/J5bcwhmP1PAprUjW3SkTZcYuJpYzc1asxHHuSEGR5nio?cluster=devnet) for snapshot `cmxl50pzj03fdzsw8btdndmne`, tx [`5WVQNj…dsB1`](https://explorer.solana.com/tx/5WVQNjUTJ6R2ud7SxCFKPzaECpy8r12KPfkYx4TnLkPZA3bHEgSKagepWcXNM2J6frBg3SwrfhJ1jUFPN8QydsB1?cluster=devnet)
+7. **A holder checks in.** In the Blink, a wallet signs a plain message (no transaction, no fee). The server verifies the Ed25519 signature and returns that wallet's break-even on the walls with a personal card.
+   > Code: [`actionRoutes`](backend/src/routes/actionRoutes.ts#L104), signature check at [`actionRoutes.ts:91`](backend/src/routes/actionRoutes.ts#L91)
+8. **Anyone verifies.** `/snapshot/{id}/verify` recomputes the hash and reads it back from chain; the docs page does the same hash in the browser with Web Crypto.
+   > Code: [`snapshotRoutes.ts:20`](backend/src/routes/snapshotRoutes.ts#L20), [`readAttestation`](backend/src/lib/solana/attest.ts#L219), [`web/src/lib/canonical.ts:15`](web/src/lib/canonical.ts#L15)
+
+## Live deployment
+
