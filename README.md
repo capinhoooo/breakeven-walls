@@ -99,3 +99,22 @@ curl -s $API/token/9hjBLBrc7WZW2H8UQvBAvG5WiTZotXUv2Bdcn4f4pump/walls | jq -c '.
 {"lo":0.000433297800288,"hi":0.000621828370697,"usd":2044.13994962}
 ```
 
+```bash
+# 4. Re-hash a stored snapshot and read its attestation back from Solana
+curl -s $API/snapshot/cmxl50pzj03fdzsw8btdndmne/verify | jq -c '.data | {payloadMatches, onchainMatches, cluster, attestation}'
+```
+```
+{"payloadMatches":true,"onchainMatches":true,"cluster":"devnet","attestation":"J5bcwhmP1PAprUjW3SkTZcYuJpYzc1asxHHuSEGR5nio"}
+```
+
+```bash
+# 5. Same check with no Break-Even Walls server at all: the hash is inside the attestation account
+curl -s https://api.devnet.solana.com -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getAccountInfo","params":["J5bcwhmP1PAprUjW3SkTZcYuJpYzc1asxHHuSEGR5nio",{"encoding":"base64"}]}' \
+  | jq -r '.result.value.data[0]' | base64 -d | xxd -p | tr -d '\n' | grep -o 6dc223634470aa034b728ab69279bf9199f244da8012afd937fde8208f724f2c
+```
+```
+6dc223634470aa034b728ab69279bf9199f244da8012afd937fde8208f724f2c
+```
+The account is owned by the SAS program `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`, and the hash matches `storedSha256` from command 4.
+
