@@ -349,3 +349,21 @@ flowchart LR
   WK ==> TG
 ```
 
+## The API
+
+Free JSON API, `{ success, error, data }`, no key. The full interactive reference with live examples is at `/docs` on the web app, and OpenAPI is served by the backend.
+
+| Route | Returns |
+|-|-|
+| `GET /token` | Leaderboard: nearest wall, likely dollars sold, coverage, strength |
+| `GET /token/{mint}` | Metadata, pools, recent snapshots, a sample holder |
+| `GET /token/{mint}/walls` | Distribution, walls, sell pressure, case files, validation, reconciliation, sources |
+| `GET /token/{mint}/ohlcv?tf=day\|hour` | Price candles |
+| `GET /wallet/{address}/basis/{mint}` | A wallet's cost and the supply deeper underwater |
+| `GET /snapshot/{id}`, `/snapshot/{id}/verify` | Payload, hash check, on-chain attestation |
+| `GET /reports/study`, `/reports/latest` | Live pooled study, weekly report |
+| `GET /launches/recent`, `/launches/stats` | Graduation feed |
+| `GET /og/token/{mint}.png` | Share card |
+| `GET /api/actions/walls/{mint}` | Solana Action |
+| `GET /live/{mint}/stream` | Live tape (SSE) |
+
