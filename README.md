@@ -232,3 +232,22 @@ CoinGecko data is the input to every number on the site. Each response that feed
 
 **Three access tiers.** One client routes every call by tier, so the site keeps working when a key is missing or runs out. `/health` reports the tier as `apiTier`.
 
+| Tier | Set | Base URL | What works |
+|-|-|-|-|
+| Paid (Analyst+) | `COINGECKO_API_KEY` | `pro-api.coingecko.com/api/v3` | Everything: backfills, daily refresh, quick views, rebuilds for any token, both WebSocket streams |
+| Demo | `COINGECKO_API_KEY`, `COINGECKO_PLAN=demo` | `api.coingecko.com/api/v3` | Recorded walls and study, plus live charts, pools, info and prices |
+| Keyless | nothing | `api.geckoterminal.com/api/v2` (same path minus `/onchain`) | Same as Demo, through the public API CoinGecko documents for keyless use |
+
+Paid-only paths return a clear 503 instead of failing upstream. Code: [`PUBLIC_PATHS`](backend/src/lib/coingecko/client.ts#L86), [`routeFor`](backend/src/lib/coingecko/client.ts#L96).
+
+**Credit safety.** Anyone can open any token, so visitor-triggered calls run in their own lane with a daily budget (`USER_DAILY_CALLS`) and fail fast with a 503 instead of queueing behind the workers ([`runInUserLane`](backend/src/lib/coingecko/client.ts#L49)). On-demand rebuilds carry a hard call budget (`RECONSTRUCT_MAX_CREDITS`).
+
+**Attribution.** "On-chain data provided by GeckoTerminal" and "Powered by CoinGecko API" appear next to the data on every page and embed, following the attribution guide ([`Attribution.tsx`](web/src/components/Attribution.tsx)).
+
+## How Solana is used
+
+- **On-chain balances (mainnet).** Holders are read from every token account of the mint with `getProgramAccounts` on the Token and Token-2022 programs, sliced to owner and amount, summed by owner and reconciled to supply. Owners are classified, and pool vaults, pump.fun bonding curves, AMM authorities and the burn address are removed from the float. Code: [`scanHolders`](backend/src/lib/solana/holders.ts#L66), [`classifyOwners`](backend/src/lib/solana/exclusions.ts#L55).
+- **Solana Attestation Service (devnet).** Each full snapshot and weekly report is attested under credential `BreakEvenWalls`, schema `walls-snapshot` v1 (`subject, kind, method, day, coverage_bps, sha256`). The attestation address is derived from the hash. Code: [`attest.ts`](backend/src/lib/solana/attest.ts).
+- **Solana Actions and Blinks (spec v2.4).** `/api/actions/walls/{mint}` uses the `message` action: the wallet signs a plain message with a 10-minute expiry and HMAC-bound state, the server verifies the Ed25519 signature with `@solana/kit`, and the completed action shows that wallet's own break-even. `actions.json` maps token pages to the Action. Code: [`actionRoutes.ts`](backend/src/routes/actionRoutes.ts).
+- **Wallet check on the site.** Paste any Solana address, or use "Try a real holder", to see that wallet's cost placed on the walls. Code: [`WalletCheck`](web/src/routes/token/$mint.tsx#L411).
+
