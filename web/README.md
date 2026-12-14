@@ -55,7 +55,7 @@ bun run build             # production build (Nitro output)
 | `VITE_API_URL` | Backend URL, baked in at build time |
 | `SSR_SHARED_SECRET` | Server-only. Same value as in `backend/.env`, so server-rendered requests are rate-limited per visitor rather than as one IP |
 
-Deploy on Vercel with root `web/` and build `bun run build`; the Nitro plugin needs no extra config.
+Live at https://breakeven-walls.netlify.app. Deploys on Netlify from `web/netlify.toml` (`NITRO_PRESET=netlify`), or on Vercel with root `web/` and no extra config.
 
 ## Details worth knowing
 

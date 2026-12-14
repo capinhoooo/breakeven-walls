@@ -15,7 +15,7 @@ Every memecoin has supply that was bought above today's price. When price climbs
 ![Tests](https://img.shields.io/badge/tests-24%20passing-111111)
 ![Track](https://img.shields.io/badge/track-Analytics%2C%20Data%20%26%20Media-111111)
 
-**Live demo:** not deployed yet (see [Live deployment](#live-deployment)) · **Video:** to be added · **Alerts:** [t.me/breakevenwall](https://t.me/breakevenwall) · [Backend README](backend/README.md) · [Web README](web/README.md) · [API reference](#the-api)
+**Live demo:** [breakeven-walls.netlify.app](https://breakeven-walls.netlify.app) · **API:** [breakeven-walls-api.netlify.app](https://breakeven-walls-api.netlify.app/health) · **Video:** to be added · **Alerts:** [t.me/breakevenwall](https://t.me/breakevenwall) · [Backend README](backend/README.md) · [Web README](web/README.md) · [API reference](#the-api)
 
 </div>
 
@@ -69,10 +69,10 @@ In plain terms:
 
 ## Try it in two minutes
 
-No wallet, no keys. You need `curl` and `jq`. The outputs below were captured on 2026-12-14 against a local backend in keyless mode (`API=http://localhost:3700`); once deployed, point `API` at the public URL.
+No wallet, no keys. You need `curl` and `jq`. The outputs below were captured on 2026-12-14 against a local backend in keyless mode; the live API at `https://breakeven-walls-api.netlify.app` answers the same way.
 
 ```bash
-API=http://localhost:3700
+API=https://breakeven-walls-api.netlify.app
 
 # 1. Is it up, and on which CoinGecko access tier?
 curl -s $API/health | jq -c '.data | {db, mode, apiTier}'
@@ -174,8 +174,8 @@ sequenceDiagram
 
 | What | Where |
 |-|-|
-| Web | Not deployed yet. Target: Vercel, root `web/` (see [Deploy](#deploy)) |
-| API | Not deployed yet. Target: any Docker host with Postgres, `backend/Dockerfile` |
+| Web | [breakeven-walls.netlify.app](https://breakeven-walls.netlify.app) (Netlify, SSR function) |
+| API | [breakeven-walls-api.netlify.app](https://breakeven-walls-api.netlify.app/health) (Netlify Function, Aiven Postgres, keyless read-only mode) |
 | SAS program | [`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`](https://explorer.solana.com/address/22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG?cluster=devnet) |
 | SAS credential `BreakEvenWalls` (devnet) | [`6KPWMt2rsXYJ4NEsZkKRc1fySrRM42Zmeg3jXqUq2K4R`](https://explorer.solana.com/address/6KPWMt2rsXYJ4NEsZkKRc1fySrRM42Zmeg3jXqUq2K4R?cluster=devnet) |
 | SAS schema `walls-snapshot` v1 (devnet) | [`86SiopuxKBMis3a5bDxBzVeU6nvnEAXyMyTDEP5CXrw`](https://explorer.solana.com/address/86SiopuxKBMis3a5bDxBzVeU6nvnEAXyMyTDEP5CXrw?cluster=devnet) |
@@ -287,9 +287,11 @@ Add `COINGECKO_API_KEY` to `backend/.env` for live backfills and streams, and `A
 
 ## Deploy
 
-**Backend** (any Docker host with Postgres, for example Railway): build `backend/Dockerfile`. On start it creates missing tables (`prisma db push`, never with data loss), imports the bundle when the database is empty, then serves. Set `DATABASE_URL`, `JWT_SECRET`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1` and `SSR_SHARED_SECRET`. A CoinGecko key is optional. For live alerts in the channel, also set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`: alerts price walls live from CoinGecko, so they run without a key too, and each one dates the walls it uses.
+**Backend on Netlify** (how the live demo runs): `backend/netlify.toml` serves the whole API from one function ([`netlify/functions/api.mts`](backend/netlify/functions/api.mts)) and runs Telegram alerts as a scheduled function every 30 minutes ([`alerts.mts`](backend/netlify/functions/alerts.mts)). Load the database once with `bun scripts/import-bundle.ts`, set `DATABASE_POOL_MAX=2` for small connection limits, and `DATABASE_CA_CERT` when the host signs with its own CA (Aiven does).
 
-**Web** (Vercel builds TanStack Start through the Nitro plugin with no extra config): root `web/`, build `bun run build`, with `VITE_API_URL` and the same `SSR_SHARED_SECRET`.
+**Backend on any Docker host with Postgres**: build `backend/Dockerfile`. On start it creates missing tables (`prisma db push`, never with data loss), imports the bundle when the database is empty, then serves. Set `DATABASE_URL`, `JWT_SECRET`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS=1` and `SSR_SHARED_SECRET`. A CoinGecko key is optional. For live alerts in the channel, also set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`: alerts price walls live from CoinGecko, so they run without a key too, and each one dates the walls it uses.
+
+**Web**: root `web/`, build `bun run build`, with `VITE_API_URL` and the same `SSR_SHARED_SECRET`. On Netlify, `web/netlify.toml` sets `NITRO_PRESET=netlify`; Vercel needs no extra config.
 
 ## If something is down
 
