@@ -36,6 +36,7 @@
     "@fastify/swagger-ui": "5",
     "@prisma/adapter-pg": "^7.0.0",
     "@prisma/client": "^7.0.0",
+    "@prisma/client-runtime-utils": "7.2.0",
     "@resvg/resvg-wasm": "2.6.2",
     "@solana/attestation": "2.1.0",
     "@solana/kit": "8.6.0",

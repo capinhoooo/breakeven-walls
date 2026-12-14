@@ -5,6 +5,7 @@
 
 [functions]
   node_bundler = "esbuild"
-  # Loaded from disk at runtime: share-card fonts and the resvg WebAssembly binary.
-  included_files = ["assets/fonts/*.ttf"]
+  # Loaded at runtime: share-card fonts, the generated Prisma client, and the Prisma helper it require()s
+  # (the bundler marks that one external because prisma/generated has its own package.json).
+  included_files = ["assets/fonts/*.ttf", "prisma/generated/**", "node_modules/@prisma/client-runtime-utils/**", "node_modules/@resvg/resvg-wasm/index_bg.wasm"]
   external_node_modules = ["@resvg/resvg-wasm"]
