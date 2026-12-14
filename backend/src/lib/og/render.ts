@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import satori from 'satori';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
@@ -388,12 +389,34 @@ function dataTree(token: CardToken, d: CardData, you: CardYou | null): El {
   );
 }
 
+// Bundled serverless builds move this file, so fall back to paths relative to the deploy root.
+const readFirst = async (paths: string[]): Promise<Buffer> => {
+  for (const p of paths) {
+    try {
+      return await readFile(p);
+    } catch {
+      // try the next candidate
+    }
+  }
+  throw new Error(`Asset not found: ${paths[0]}`);
+};
+const roots = () => [process.cwd(), join(process.cwd(), 'backend'), ...(process.env.LAMBDA_TASK_ROOT ? [process.env.LAMBDA_TASK_ROOT, join(process.env.LAMBDA_TASK_ROOT, 'backend')] : [])];
+const assetPaths = (rel: string) => {
+  let local: string[] = [];
+  try {
+    local = [fileURLToPath(new URL(`../../../${rel}`, import.meta.url))];
+  } catch {
+    // no module URL inside some bundles
+  }
+  return [...local, ...roots().map((r) => join(r, rel))];
+};
+
 let fontsP: Promise<{ name: string; data: Buffer; weight: 400 | 600 | 700; style: 'normal' }[]> | null = null;
 const loadFonts = () =>
   (fontsP ??= Promise.all(
     ([['Inter-Regular.ttf', 400], ['Inter-SemiBold.ttf', 600], ['Inter-Bold.ttf', 700]] as const).map(async ([file, weight]) => ({
       name: 'Inter',
-      data: await readFile(new URL(`../../../assets/fonts/${file}`, import.meta.url)),
+      data: await readFirst(assetPaths(`assets/fonts/${file}`)),
       weight,
       style: 'normal' as const,
     }))
@@ -402,9 +425,19 @@ const loadFonts = () =>
     throw e;
   }));
 
+const wasmPaths = () => {
+  const out: string[] = [];
+  try {
+    out.push(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')));
+  } catch {
+    // resolution can fail inside a bundle; the deploy-root paths below cover it
+  }
+  return [...out, ...roots().map((r) => join(r, 'node_modules/@resvg/resvg-wasm/index_bg.wasm'))];
+};
+
 let wasmP: Promise<void> | null = null;
 const ensureWasm = () =>
-  (wasmP ??= readFile(fileURLToPath(import.meta.resolve('@resvg/resvg-wasm/index_bg.wasm')))
+  (wasmP ??= readFirst(wasmPaths())
     .then((buf) => initWasm(buf))
     .catch((e) => {
       wasmP = null;

@@ -1,0 +1,10 @@
+# Netlify: the API runs as one function (netlify/functions/api.mts) on every path; alerts run on a schedule.
+[build]
+  command = "bunx prisma generate --config prisma/prisma.config.ts"
+  publish = "public"
+
+[functions]
+  node_bundler = "esbuild"
+  # Loaded from disk at runtime: share-card fonts and the resvg WebAssembly binary.
+  included_files = ["assets/fonts/*.ttf"]
+  external_node_modules = ["@resvg/resvg-wasm"]
