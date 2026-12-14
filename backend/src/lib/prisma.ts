@@ -10,8 +10,14 @@ if (ca && connectionString) {
   connectionString = url.toString();
 }
 
+// Serverless hosts run many small instances against a connection-capped database (Aiven free: 20), so cap each pool.
+const poolMax = Number(process.env.DATABASE_POOL_MAX) || 10;
+
 const adapter = new PrismaPg({
   connectionString,
+  max: poolMax,
+  // Small pools release idle connections quickly so frozen instances don't hold slots for long.
+  ...(poolMax <= 3 ? { idleTimeoutMillis: 5_000 } : {}),
   ...(ca ? { ssl: { ca, rejectUnauthorized: true } } : {}),
 });
 
