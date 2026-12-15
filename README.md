@@ -15,7 +15,7 @@ Every memecoin has supply that was bought above today's price. When price climbs
 ![Tests](https://img.shields.io/badge/tests-24%20passing-111111)
 ![Track](https://img.shields.io/badge/track-Analytics%2C%20Data%20%26%20Media-111111)
 
-**Live demo:** [breakeven-walls.netlify.app](https://breakeven-walls.netlify.app) · **API:** [breakeven-walls-api.netlify.app](https://breakeven-walls-api.netlify.app/health) · **Video:** to be added · **Alerts:** [t.me/breakevenwall](https://t.me/breakevenwall) · [Backend README](backend/README.md) · [Web README](web/README.md) · [API reference](#the-api)
+**Live demo:** [breakeven-walls.netlify.app](https://breakeven-walls.netlify.app) · **API:** [breakeven-walls-api.netlify.app](https://breakeven-walls-api.netlify.app/health) · **Video:** [youtu.be/_Djbc9lnAsI](https://youtu.be/_Djbc9lnAsI) · **Alerts:** [t.me/breakevenwall](https://t.me/breakevenwall) · [Backend README](backend/README.md) · [Web README](web/README.md) · [API reference](#the-api)
 
 </div>
 
