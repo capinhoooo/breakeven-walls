@@ -25,6 +25,22 @@ Every memecoin has supply that was bought above today's price. When price climbs
 | **Expected selling and real case files** | **Verify in your browser** |
 | ![Case files](docs/screenshots/cases.jpg) | ![Verify](docs/screenshots/verify.jpg) |
 
+## Demo video
+
+[**Watch the 2:52 demo on YouTube**](https://youtu.be/_Djbc9lnAsI). Everything in it is a screen recording of the live site, voiced over, with nothing mocked up.
+
+| Time | What you see |
+|-|-|
+| 0:00 | Logo intro |
+| 0:06 | The hook: 46,500 $DCTY holders at a loss, then $588K sold in 4 hours when price came back |
+| 0:25 | The leaderboard: every token ranked by the dollars waiting at its next wall |
+| 0:49 | A token page: walls, share card, embed, case files, data quality, wallet check |
+| 1:37 | The study: true break-even against fake levels, and what does not work |
+| 2:00 | Proof: SAS attestation, hash recomputed in the browser, the Solana transaction |
+| 2:15 | Any Solana token, live from CoinGecko |
+| 2:21 | Share cards, embeds, Telegram alerts and the free JSON API |
+| 2:46 | Close |
+
 ## The problem
 
 A Solana memecoin chart tells you where price has been. It does not tell you who is stuck, at what price, or what they will do when price comes back. Traders guess at "resistance" from lines on a chart, and the data that would answer the question (every wallet's cost) is spread across hundreds of thousands of trades.
