@@ -174,6 +174,7 @@ sequenceDiagram
 
 | What | Where |
 |-|-|
+| Demo video | [youtu.be/_Djbc9lnAsI](https://youtu.be/_Djbc9lnAsI) (2:52) |
 | Web | [breakeven-walls.netlify.app](https://breakeven-walls.netlify.app) (Netlify, SSR function) |
 | API | [breakeven-walls-api.netlify.app](https://breakeven-walls-api.netlify.app/health) (Netlify Function, Aiven Postgres, keyless read-only mode) |
 | SAS program | [`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`](https://explorer.solana.com/address/22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG?cluster=devnet) |
@@ -434,7 +435,7 @@ CoinGecko API × Superteam, Long Tail hackathon, December 2026. Track: **Analyti
 |-|-|
 | Live app | [Live deployment](#live-deployment) |
 | Public GitHub repo | This repository |
-| Demo video (3 minutes max) | To be added |
+| Demo video (3 minutes max) | [youtu.be/_Djbc9lnAsI](https://youtu.be/_Djbc9lnAsI) (2:52) |
 | Setup steps and `.env.example` | [Run locally](#run-locally), [`backend/.env.example`](backend/.env.example), [`web/.env.example`](web/.env.example) |
 | How CoinGecko API is used | [How the CoinGecko API is used](#how-the-coingecko-api-is-used) |
 | How Solana is used | [How Solana is used](#how-solana-is-used) |
